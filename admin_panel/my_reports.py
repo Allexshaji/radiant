@@ -111,6 +111,10 @@ def _is_sent(report):
 
 @my_reports_required
 def report_dashboard(request):
+    # The Super Admin goes straight to the list of every report they made (newest first).
+    if is_super_admin(request.user):
+        return redirect("admin_reports_add")
+
     today = timezone.localdate()
 
     report = DailyReport.objects.filter(

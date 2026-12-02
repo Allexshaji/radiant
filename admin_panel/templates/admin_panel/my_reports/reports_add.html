@@ -1,6 +1,6 @@
 {% extends "admin_panel/admin_base.html" %}
 
-{% block title %}Staff Reports{% endblock %}
+{% block title %}My Reports{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -32,15 +32,16 @@
                 </button>
 
                 <div>
-                    {% if can.reports %}<a href="{% url 'admin_report_dashboard' %}" class="text-sm font-medium text-gray-500 hover:text-gray-900 mb-2 inline-flex items-center transition-colors">
+                    {% if can.reports and branches is None %}<a href="{% url 'admin_report_dashboard' %}" class="text-sm font-medium text-gray-500 hover:text-gray-900 mb-2 inline-flex items-center transition-colors">
                         <i class="fa-solid fa-arrow-left mr-2"></i> Back to Dashboard
                     </a>{% endif %}
-                    <h1 class="text-3xl font-bold text-gray-900 tracking-tight">Staff Reports</h1>
-                    <p class="text-sm text-gray-500 font-medium mt-2">Create a report before entering report details.</p>
+                    <h1 class="text-3xl font-bold text-gray-900 tracking-tight">My Reports</h1>
+                    <p class="text-sm text-gray-500 font-medium mt-2">{% if branches is not None %}Every report you created, newest first. Open one to see or edit it. New reports are made on Create Reports.{% else %}Create a report before entering report details.{% endif %}</p>
                 </div>
             </div>
 
-            <!-- Create Report Button Form -->
+            <!-- Create Report Button Form (admins). The Super Admin creates reports on the Create Reports page. -->
+            {% if branches is None %}
             <div class="flex items-center w-full md:w-auto">
                 <form method="POST" action="{% if branches is not None %}{% url 'super_report_create' %}{% else %}{% url 'admin_create_report' %}{% endif %}" class="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     {% csrf_token %}
@@ -62,6 +63,7 @@
                     </button>
                 </form>
             </div>
+            {% endif %}
         </header>
 {% endblock %}
 
@@ -146,7 +148,7 @@
                                 <a href="{% url 'view_expenses' report.id %}" class="px-4 py-2 bg-[#F0F3F1] text-gray-900 text-sm font-semibold rounded-lg hover:bg-[#E3EAE6] transition">Expenses</a>
                                 {% else %}
                                 {% if can.reports %}<a href="{% url 'admin_report_hub' report.id %}" class="px-4 py-2 bg-[#F0F3F1] text-gray-900 text-sm font-semibold rounded-lg hover:bg-[#E3EAE6] transition flex items-center gap-2">
-                                    Open
+                                    <i class="fa-solid fa-pen-to-square"></i> Open &amp; Edit
                                 </a>{% endif %}
                                 
                                 {% if report.status != "APPROVED" and not report.super_admin_submission %}
@@ -175,7 +177,7 @@
                         {% else %}
                         <h3 class="text-lg font-semibold text-gray-900">No reports created yet</h3>
                         <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
-                            You don't have any reports. Click the "Create New Report" button above to get started.
+                            {% if branches is not None %}You haven't created any reports yet. Use <a href="{% url 'super_reports' %}" class="font-semibold text-[#273B30] hover:underline">Create Reports</a> to make one.{% else %}You don't have any reports. Click the "Create New Report" button above to get started.{% endif %}
                         </p>
                         {% endif %}
                     </div>
