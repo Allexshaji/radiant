@@ -39,7 +39,7 @@ NAV_GROUPS = [  # (heading, items)
         ("super_admin", "Add Branch", "fa-solid fa-plus", "branch_create", ["branch_create"]),
         ("super_admin", "Received Reports", "fa-solid fa-inbox", "super_received_reports",
          ["super_received_reports"]),
-        ("super_admin", "Branch Reports", "fa-solid fa-file-circle-plus", "super_reports",
+        ("super_admin", "Create Reports", "fa-solid fa-file-circle-plus", "super_reports",
          ["super_reports"]),
         ("super_admin", "My Reports", "fa-solid fa-pen-to-square", "admin_report_dashboard", MY_REPORT_PAGES),
     ]),

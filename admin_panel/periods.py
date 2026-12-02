@@ -1,66 +1,76 @@
-"""The time period a dashboard's money summary covers, chosen with the Period filter.
+"""The time period a dashboard's money summary covers, chosen with the Year and Month filters.
 
-The default is this month, so the totals start again from zero on the 1st of every month
-without anyone doing anything. Used by the admin dashboard and the Super Admin dashboard.
+The default is the current year and the current month, so the totals start again from zero
+on the 1st of every month without anyone doing anything. "All months" shows a whole year,
+and "All time" every report. Used by the admin dashboard and the Super Admin dashboard.
 """
-from datetime import date, timedelta
+from datetime import date
 
 from django.utils import timezone
 
-from .payroll import month_range, parse_month
+from .payroll import month_range
 
-THIS_MONTH = "this_month"
-LAST_MONTH = "last_month"
-MONTH = "month"          # a month picked in the month box
-THIS_YEAR = "this_year"
-ALL_TIME = "all"
-
-PERIOD_CHOICES = [
-    (THIS_MONTH, "This Month"),
-    (LAST_MONTH, "Last Month"),
-    (MONTH, "Choose a month"),
-    (THIS_YEAR, "This Year"),
-    (ALL_TIME, "All Time"),
+ALL = "all"
+MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
 ]
 
 
-def chosen_period(params):
-    """Read ?period= and ?month= from a request's GET.
+def _years(today):
+    """Years to offer: from the first daily report's year (or this year) up to this year, newest first."""
+    from staff_panel.models import DailyReport
 
-    Returns a dict: key, label (for the page), start and end dates (None for All Time),
-    and month (the value for the month box, 'YYYY-MM').
+    first = DailyReport.objects.order_by("report_date").values_list("report_date", flat=True).first()
+    start = min(first.year, today.year) if first else today.year
+    return list(range(today.year, start - 1, -1))
+
+
+def chosen_period(params):
+    """Read ?year= and ?month= from a request's GET.
+
+    year: a year, or "all" for all time. month: 1-12, or "all" for the whole year.
+    Missing or unreadable values fall back to the current year and month.
+    Returns a dict with year, month, label, start and end dates (None for all time),
+    and the choices for the two dropdowns.
     """
     today = timezone.localdate()
-    key = params.get("period", THIS_MONTH)
-    picked = parse_month(params.get("month", ""))
-    if key == MONTH and picked is None:
-        key = THIS_MONTH
-    if key not in dict(PERIOD_CHOICES):
-        key = THIS_MONTH
+    years = _years(today)
 
-    if key == THIS_MONTH:
-        start, end = month_range(today)
-        label = f"This month · {start:%B %Y}"
-    elif key == LAST_MONTH:
-        start, end = month_range(today.replace(day=1) - timedelta(days=1))
-        label = f"Last month · {start:%B %Y}"
-    elif key == MONTH:
-        start, end = month_range(picked)
-        label = f"{start:%B %Y}"
-    elif key == THIS_YEAR:
-        start, end = date(today.year, 1, 1), date(today.year, 12, 31)
-        label = f"This year · {today.year}"
+    raw_year = str(params.get("year", today.year))
+    if raw_year == ALL:
+        year = ALL
     else:
+        year = int(raw_year) if raw_year.isdigit() and 2000 <= int(raw_year) <= today.year + 1 else today.year
+        if year not in years:
+            years = sorted(set(years) | {year}, reverse=True)
+
+    raw_month = str(params.get("month", today.month))
+    if raw_month == ALL:
+        month = ALL
+    else:
+        month = int(raw_month) if raw_month.isdigit() and 1 <= int(raw_month) <= 12 else today.month
+
+    if year == ALL:
         start = end = None
         label = "All time"
+        month = ALL
+    elif month == ALL:
+        start, end = date(year, 1, 1), date(year, 12, 31)
+        label = f"Year {year}"
+    else:
+        start, end = month_range(date(year, month, 1))
+        label = f"{MONTH_NAMES[month - 1]} {year}"
 
+    is_current = start == date(today.year, today.month, 1) and month != ALL
     return {
-        "key": key,
-        "label": label,
+        "year": year,
+        "month": month,
+        "label": f"This month · {label}" if is_current else label,
         "start": start,
         "end": end,
-        "month": (start if key in (THIS_MONTH, LAST_MONTH, MONTH) else today).strftime("%Y-%m"),
-        "choices": PERIOD_CHOICES,
+        "year_choices": years,
+        "month_choices": list(enumerate(MONTH_NAMES, start=1)),
     }
 
 

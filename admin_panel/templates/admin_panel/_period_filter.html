@@ -1,17 +1,21 @@
-{# Period filter for a money summary. Put inside a GET form. Needs `period` (admin_panel/periods.py). #}
+{# Year and Month filters for a money summary. Put inside a GET form. Needs `period` (admin_panel/periods.py). #}
 <div>
-    <label for="period-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Period</label>
-    <select id="period-filter" name="period"
-            onchange="if (this.value !== 'month') { this.form.submit(); } else { document.getElementById('month-filter').focus(); }"
-            class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white min-w-[170px] focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]" style="width:auto">
-        {% for value, label in period.choices %}
-            <option value="{{ value }}" {% if value == period.key %}selected{% endif %}>{{ label }}</option>
+    <label for="year-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Year</label>
+    <select id="year-filter" name="year" onchange="this.form.submit()"
+            class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]" style="width:auto">
+        {% for y in period.year_choices %}
+            <option value="{{ y }}" {% if y == period.year %}selected{% endif %}>{{ y }}</option>
         {% endfor %}
+        <option value="all" {% if period.year == "all" %}selected{% endif %}>All time</option>
     </select>
 </div>
 <div>
     <label for="month-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
-    <input id="month-filter" type="month" name="month" value="{{ period.month }}"
-           onchange="document.getElementById('period-filter').value = 'month'; this.form.submit();"
-           class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]" style="width:auto">
+    <select id="month-filter" name="month" onchange="this.form.submit()" {% if period.year == "all" %}disabled{% endif %}
+            class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30] disabled:bg-gray-100 disabled:text-gray-400" style="width:auto">
+        <option value="all" {% if period.month == "all" %}selected{% endif %}>All months</option>
+        {% for number, name in period.month_choices %}
+            <option value="{{ number }}" {% if number == period.month %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+    </select>
 </div>

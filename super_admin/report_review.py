@@ -35,7 +35,10 @@ STATUSES = [
 
 
 def _back_url(request, report):
-    """The review list the form came from, with the same person and status filters."""
+    """The page the form came from (with its filters), else the review list with the same person and status."""
+    back = request.POST.get("next", "")
+    if back.startswith("/") and not back.startswith("//"):
+        return back
     kind = "admin" if report.staff.role == User.ADMIN else "staff"
     query = {k: request.POST[k] for k in ("person", "status") if request.POST.get(k)}
     url = reverse(f"super_{kind}_reports")

@@ -69,8 +69,24 @@
 
             <!-- Existing Reports List -->
             <div class="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
-                <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-white">
-                    <h3 class="text-lg font-bold text-gray-900">My Reports</h3>
+                <div class="px-6 py-5 border-b border-gray-100 flex flex-col md:flex-row md:justify-between md:items-center gap-3 bg-white">
+                    <h3 class="text-lg font-bold text-gray-900">My Reports <span class="text-sm font-medium text-gray-400">· newest first</span></h3>
+                    <!-- Filter: branch (Super Admin) and report date -->
+                    <form method="get" class="flex flex-wrap items-center gap-2 m-0">
+                        {% if branches is not None %}
+                        <label for="filter-branch" class="sr-only">Branch</label>
+                        <select id="filter-branch" name="branch" class="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white" style="width:auto">
+                            <option value="">All branches</option>
+                            {% for branch in branches %}<option value="{{ branch.pk }}" {% if filter_branch and branch.pk == filter_branch.pk %}selected{% endif %}>{{ branch.name }}</option>{% endfor %}
+                        </select>
+                        {% endif %}
+                        <label for="filter-date" class="sr-only">Report date</label>
+                        <input id="filter-date" type="date" name="date" value="{{ filter_date|date:'Y-m-d' }}" style="width:auto"
+                               onclick="if (this.showPicker) { try { this.showPicker(); } catch (e) {} }"
+                               class="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white cursor-pointer">
+                        <button type="submit" class="bg-[#F0F3F1] hover:bg-[#E3EAE6] text-gray-900 text-sm font-semibold px-4 py-2 rounded-lg"><i class="fa-solid fa-magnifying-glass mr-1"></i>Search</button>
+                        {% if filter_branch or filter_date %}<a href="{% url 'admin_reports_add' %}" class="text-sm font-semibold text-gray-500 hover:underline">Clear</a>{% endif %}
+                    </form>
                 </div>
                 
                 <div class="divide-y divide-gray-100">
@@ -153,10 +169,15 @@
                         <div class="w-20 h-20 rounded-full bg-gray-50 flex items-center justify-center mb-4">
                             <i class="fa-regular fa-folder-open text-3xl text-gray-300"></i>
                         </div>
+                        {% if filter_branch or filter_date %}
+                        <h3 class="text-lg font-semibold text-gray-900">No report for this search</h3>
+                        <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">Try another branch or date, or press Clear.</p>
+                        {% else %}
                         <h3 class="text-lg font-semibold text-gray-900">No reports created yet</h3>
                         <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
                             You don't have any reports. Click the "Create New Report" button above to get started.
                         </p>
+                        {% endif %}
                     </div>
                     
                     {% endfor %}

@@ -1,13 +1,18 @@
+from datetime import date
 from decimal import Decimal
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -302,67 +307,70 @@ def staff_control(request):
     })
 
 
+RECEIVED_SOURCES = [
+    ("", "All"),
+    ("admin", "Sent by admins"),
+    ("staff", "Sent by staff"),
+    ("super", "Created by Super Admin"),
+]
+RECEIVED_ORDERS = [("newest", "Newest first"), ("oldest", "Oldest first")]
+RECEIVED_PAGE_SIZE = 30
+
+
 @super_admin_required
 def received_reports(request):
-    """Daily reports that admins have sent to the Super Admin, grouped by branch."""
-    submissions = ReportSubmission.objects.select_related(
-        "report",
-        "report__branch",
-        "report__staff",
-        "sent_by",
-    ).order_by(
-        "report__branch__name",
-        "-report__report_date",
-        "-sent_at",
+    """Every daily report that reached the Super Admin, in one list.
+
+    Admin reports count once the admin sends them. Staff reports count when staff submit them.
+    The Super Admin's own reports count when made. Filter by who it came from, branch and
+    report date; "Received" is when it was sent (admins) or made (staff, Super Admin).
+    """
+    source = request.GET.get("source", "")
+    if source not in dict(RECEIVED_SOURCES):
+        source = ""
+    order = request.GET.get("order", "newest")
+    if order not in dict(RECEIVED_ORDERS):
+        order = "newest"
+    branches = Branch.objects.order_by("name")
+    raw_branch = request.GET.get("branch", "")
+    branch = branches.filter(pk=int(raw_branch)).first() if raw_branch.isdigit() else None
+    try:
+        report_date = date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        report_date = None
+
+    sent_by_admin = Q(staff__role=User.ADMIN, super_admin_submission__isnull=False)
+    from_staff = Q(staff__role=User.STAFF)
+    by_super = Q(staff__role=User.SUPER_ADMIN)
+    rows = DailyReport.objects.filter(
+        {"admin": sent_by_admin, "staff": from_staff, "super": by_super}.get(source, sent_by_admin | from_staff | by_super)
     )
-
-    groups = []
-    by_branch = {}
-
-    for submission in submissions:
-        report = submission.report
-        branch = report.branch
-
-        group = by_branch.get(branch.id)
-        if group is None:
-            group = {
-                "branch": branch,
-                "items": [],
-                "report_count": 0,
-                "walkins": 0,
-                "revenue": Decimal("0.00"),
-                "payments": Decimal("0.00"),
-                "expenses": Decimal("0.00"),
-            }
-            by_branch[branch.id] = group
-            groups.append(group)
-
-        item = {
-            "submission": submission,
-            "report": report,
-            "walkins": report.total_walkins,
-            "revenue": report.total_revenue,
-            "payments": report.total_payments,
-            "expenses": report.total_expenses,
-        }
-        group["items"].append(item)
-        group["report_count"] += 1
-        group["walkins"] += item["walkins"]
-        group["revenue"] += item["revenue"]
-        group["payments"] += item["payments"]
-        group["expenses"] += item["expenses"]
-
-    for group in groups:
-        group["net"] = group["revenue"] - group["expenses"]
-
-    return render(
-        request,
-        "super_admin/received_reports.html",
-        {
-            "groups": groups,
-            "total_reports": sum(group["report_count"] for group in groups),
-        },
+    if branch:
+        rows = rows.filter(branch=branch)
+    if report_date:
+        rows = rows.filter(report_date=report_date)
+    rows = rows.select_related("branch", "staff", "super_admin_submission", "super_admin_submission__sent_by").annotate(
+        received_at=Coalesce("super_admin_submission__sent_at", "created_at"),
     )
+    rows = rows.order_by("-received_at", "-id") if order == "newest" else rows.order_by("received_at", "id")
+
+    money = _money_totals(rows)
+    page = Paginator(rows, RECEIVED_PAGE_SIZE).get_page(request.GET.get("page"))
+    query = {k: v for k, v in (("source", source), ("branch", raw_branch if branch else ""),
+                               ("date", report_date.isoformat() if report_date else ""),
+                               ("order", order if order != "newest" else "")) if v}
+    return render(request, "super_admin/received_reports.html", {
+        "page": page,
+        "money": money,
+        "sources": RECEIVED_SOURCES,
+        "orders": RECEIVED_ORDERS,
+        "branches": branches,
+        "source": source,
+        "order": order,
+        "selected_branch": branch,
+        "report_date": report_date,
+        "query": urlencode(query),
+    })
 
 
 @super_admin_required
@@ -378,6 +386,10 @@ def review_report(request, submission_id):
         id=submission_id,
     )
     report = submission.report
+    # Back to the Received Reports page with the same filters.
+    back = request.POST.get("next", "")
+    if not (back.startswith("/") and not back.startswith("//")):
+        back = reverse("super_received_reports")
     action = request.POST.get("action")
     note = request.POST.get("note", "").strip()
 
@@ -388,20 +400,20 @@ def review_report(request, submission_id):
     elif action == "reject":
         if not note:
             messages.error(request, f"Write a reason before rejecting report #{report.id}.")
-            return redirect("super_received_reports")
+            return redirect(back)
         report.status = DailyReport.REJECTED
         submission.review_note = note
         messages.success(request, f"Report #{report.id} rejected. The admin can fix it and send it again.")
     else:
         messages.error(request, "Unknown action.")
-        return redirect("super_received_reports")
+        return redirect(back)
 
     submission.reviewed_at = timezone.now()
     with transaction.atomic():
         report.save(update_fields=["status", "updated_at"])
         submission.save(update_fields=["review_note", "reviewed_at"])
 
-    return redirect("super_received_reports")
+    return redirect(back)
 
 
 def _staff_areas_text(account):

@@ -9,6 +9,7 @@ in the "All Staff Reports" pages.
 An admin can send a report to the Super Admin from its report page. The Super Admin
 sees it in "Received Reports", grouped by branch.
 """
+from datetime import date
 from functools import wraps
 
 from django.contrib import messages
@@ -131,6 +132,21 @@ def reports_add(request):
         "super_admin_submission",
     ).order_by("-report_date", "-id")
 
+    # Filter: the Super Admin can narrow by branch; everyone can narrow to one report date.
+    super_admin = is_super_admin(request.user)
+    raw_branch = request.GET.get("branch", "")
+    filter_branch = (
+        Branch.objects.filter(pk=int(raw_branch)).first() if super_admin and raw_branch.isdigit() else None
+    )
+    if filter_branch:
+        reports = reports.filter(branch=filter_branch)
+    try:
+        filter_date = date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        filter_date = None
+    if filter_date:
+        reports = reports.filter(report_date=filter_date)
+
     return render(
         request,
         "admin_panel/my_reports/reports_add.html",
@@ -140,6 +156,8 @@ def reports_add(request):
             "today": timezone.localdate(),
             # The Super Admin has no branch of their own, so they also choose the branch here.
             "branches": Branch.objects.order_by("name") if is_super_admin(request.user) else None,
+            "filter_branch": filter_branch,
+            "filter_date": filter_date,
         },
     )
 

@@ -2,135 +2,136 @@
 
 {% block title %}Received Reports{% endblock %}
 {% block heading %}Received Reports{% endblock %}
-{% block subheading %}Daily reports that admins have sent to you, separated by branch{% endblock %}
+{% block subheading %}Every daily report: sent by admins, submitted by staff, or created by you. Filter, then press Show.{% endblock %}
 
 {% block content %}
-    {% if groups %}
-        <p class="text-sm text-gray-500 font-medium mb-6">
-            {{ total_reports }} report{{ total_reports|pluralize }} from {{ groups|length }} branch{{ groups|length|pluralize }}
-        </p>
+    <!-- Filters: who it came from, branch, report date. All three work together. -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <div>
+            <label for="source" class="block text-xs font-semibold text-gray-600 mb-1.5">From</label>
+            <select id="source" name="source" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                {% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
+            <select id="branch" name="branch" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                <option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="date" class="block text-xs font-semibold text-gray-600 mb-1.5">Report date</label>
+            <input id="date" type="date" name="date" value="{{ report_date|date:'Y-m-d' }}"
+                   onclick="if (this.showPicker) { try { this.showPicker(); } catch (e) {} }"
+                   class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+        </div>
+        <div>
+            <label for="order" class="block text-xs font-semibold text-gray-600 mb-1.5">Order</label>
+            <select id="order" name="order" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                {% for value, label in orders %}<option value="{{ value }}" {% if value == order %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="flex-1 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition">Show</button>
+            {% if query %}<a href="{% url 'super_received_reports' %}" class="px-4 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
+        </div>
+    </form>
 
-        <div class="space-y-8">
-            {% for group in groups %}
-            <section class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <!-- Totals of what is shown -->
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Reports</p><p class="text-xl font-bold text-gray-900 mt-1">{{ money.reports }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Walk-ins</p><p class="text-xl font-bold text-gray-900 mt-1">{{ money.walkins }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Revenue</p><p class="text-xl font-bold text-gray-900 mt-1">₹{{ money.revenue|floatformat:2 }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Payments</p><p class="text-xl font-bold text-gray-900 mt-1">₹{{ money.payments|floatformat:2 }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Expenses</p><p class="text-xl font-bold text-[#D06B5D] mt-1">₹{{ money.expenses|floatformat:2 }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Net</p><p class="text-xl font-bold text-emerald-700 mt-1">₹{{ money.net|floatformat:2 }}</p></div>
+    </div>
 
-                <!-- Branch summary -->
-                <div class="px-6 py-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-white">
-                    <div>
-                        <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
-                            <i class="fa-solid fa-code-branch text-gray-400 text-sm"></i> {{ group.branch.name }}
-                        </h2>
-                        <p class="text-xs text-gray-500 font-medium mt-1">
-                            {{ group.report_count }} report{{ group.report_count|pluralize }} received
-                        </p>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-8 gap-y-3 text-sm">
-                        <div>
-                            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Walk-ins</p>
-                            <p class="font-bold text-gray-900 mt-1">{{ group.walkins }}</p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Revenue</p>
-                            <p class="font-bold text-gray-900 mt-1">{{ group.revenue|floatformat:2 }}</p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Payments</p>
-                            <p class="font-bold text-gray-900 mt-1">{{ group.payments|floatformat:2 }}</p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Expenses</p>
-                            <p class="font-bold text-[#D06B5D] mt-1">{{ group.expenses|floatformat:2 }}</p>
-                        </div>
-                        <div>
-                            <p class="text-xs text-gray-400 font-semibold uppercase tracking-wide">Net</p>
-                            <p class="font-bold text-emerald-700 mt-1">{{ group.net|floatformat:2 }}</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Reports of this branch -->
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-gray-50/50 border-b border-gray-100">
-                            <tr>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide">Report</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide">Made by</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide">Sent by</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide">Sent on</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide text-right">Walk-ins</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide text-right">Revenue</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide text-right">Payments</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide text-right">Expenses</th>
-                                <th class="px-6 py-4 font-semibold text-gray-600 tracking-wide text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-50">
-                            {% for item in group.items %}
-                            <tr class="hover:bg-gray-50/50 transition-colors">
-                                <td class="px-6 py-4">
-                                    <div class="font-bold text-gray-900">#{{ item.report.id }}</div>
-                                    <div class="text-xs text-gray-500 font-medium mt-0.5">{{ item.report.report_date|date:"M d, Y" }} · {{ item.report.get_status_display }}</div>
-                                    {% if item.report.status == "REJECTED" and item.submission.review_note %}
-                                    <div class="text-xs text-rose-600 font-medium mt-1">Reason: {{ item.submission.review_note }}</div>
-                                    {% endif %}
-                                </td>
-                                <td class="px-6 py-4 text-gray-600 font-medium">{{ item.report.staff.get_full_name|default:item.report.staff.username }}</td>
-                                <td class="px-6 py-4 text-gray-600 font-medium">
-                                    {% if item.submission.sent_by %}{{ item.submission.sent_by.get_full_name|default:item.submission.sent_by.username }}{% else %}-{% endif %}
-                                </td>
-                                <td class="px-6 py-4 text-gray-600 font-medium whitespace-nowrap">{{ item.submission.sent_at|date:"M d, Y, P" }}</td>
-                                <td class="px-6 py-4 text-right text-gray-700 font-semibold">{{ item.walkins }}</td>
-                                <td class="px-6 py-4 text-right text-gray-700 font-semibold">{{ item.revenue|floatformat:2 }}</td>
-                                <td class="px-6 py-4 text-right text-gray-700 font-semibold">{{ item.payments|floatformat:2 }}</td>
-                                <td class="px-6 py-4 text-right text-[#D06B5D] font-semibold">{{ item.expenses|floatformat:2 }}</td>
-                                <td class="px-6 py-4 text-right whitespace-nowrap">
-                                    <div class="flex items-center justify-end gap-2">
-                                        <a href="{% url 'view_walkins' item.report.id %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 shadow-sm transition-colors">
-                                            <i class="fa-solid fa-eye"></i> View
-                                        </a>
-                                        {% if item.report.status != "APPROVED" %}
-                                        <form method="POST" action="{% url 'super_review_report' item.submission.id %}" class="m-0">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="action" value="approve">
-                                            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 transition-colors">
-                                                <i class="fa-solid fa-circle-check"></i> Approve
-                                            </button>
-                                        </form>
-                                        {% endif %}
-                                        {% if item.report.status != "REJECTED" %}
-                                        <button type="button" onclick="document.getElementById('reject-{{ item.submission.id }}').classList.toggle('hidden')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-100 transition-colors">
-                                            <i class="fa-solid fa-circle-xmark"></i> Reject
-                                        </button>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                            </tr>
-                            {% if item.report.status != "REJECTED" %}
-                            <tr id="reject-{{ item.submission.id }}" class="hidden bg-rose-50/40">
-                                <td colspan="9" class="px-6 py-4">
-                                    <form method="POST" action="{% url 'super_review_report' item.submission.id %}" class="flex flex-col sm:flex-row gap-3 items-stretch">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        {% if page.object_list %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50/50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Report</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">From</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Branch</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Received</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Walk-ins</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Revenue</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Payments</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Expenses</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                {% for report in page.object_list %}
+                {% with role=report.staff.role sub=report.super_admin_submission %}
+                    <tr class="hover:bg-gray-50/50 align-top">
+                        <td class="px-5 py-3">
+                            <div class="font-bold text-gray-900">#{{ report.id }} · {{ report.report_date|date:"d M Y" }}</div>
+                            <div class="text-xs mt-0.5 font-semibold {% if report.status == 'APPROVED' %}text-emerald-700{% elif report.status == 'REJECTED' %}text-rose-700{% else %}text-amber-700{% endif %}">{{ report.get_status_display }}</div>
+                            {% if report.status == "REJECTED" and sub.review_note %}<div class="text-xs text-rose-600 mt-1">Reason: {{ sub.review_note }}</div>{% endif %}
+                        </td>
+                        <td class="px-5 py-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide {% if role == 'ADMIN' %}bg-indigo-50 text-indigo-700{% elif role == 'STAFF' %}bg-emerald-50 text-emerald-700{% else %}bg-amber-50 text-amber-800{% endif %}">
+                                {% if role == 'ADMIN' %}Admin{% elif role == 'STAFF' %}Staff{% else %}Super Admin{% endif %}
+                            </span>
+                            <div class="text-gray-700 font-medium mt-1">{{ report.staff.get_full_name|default:report.staff.username }}</div>
+                        </td>
+                        <td class="px-5 py-3 text-gray-700">{{ report.branch.name }}</td>
+                        <td class="px-5 py-3 text-gray-600 whitespace-nowrap">{{ report.received_at|date:"d M Y, P" }}</td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_walkins }}</td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_revenue|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_payments|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-right font-semibold text-[#D06B5D]">{{ report.total_expenses|floatformat:2 }}</td>
+                        <td class="px-5 py-3">
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <a href="{% url 'view_walkins' report.id %}" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-gray-700 hover:bg-gray-50 border border-gray-200"><i class="fa-solid fa-eye mr-1"></i>View</a>
+                                <a href="{% url 'admin_report_hub' report.id %}" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F0F3F1] text-gray-900 hover:bg-[#E3EAE6]"><i class="fa-solid fa-pen mr-1"></i>Edit</a>
+                                {% if role != 'SUPER_ADMIN' %}
+                                    {% if report.status != "APPROVED" %}
+                                    <form method="post" action="{% if role == 'ADMIN' %}{% url 'super_review_report' sub.id %}{% else %}{% url 'super_set_report_status' report.id %}{% endif %}" class="m-0">
                                         {% csrf_token %}
-                                        <input type="hidden" name="action" value="reject">
-                                        <textarea name="note" rows="2" required placeholder="Why is this report rejected? The admin will see this reason." class="flex-1 rounded-lg border border-gray-200 text-sm p-2.5 focus:border-rose-300 focus:ring-rose-200"></textarea>
-                                        <button type="submit" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-colors">
-                                            <i class="fa-solid fa-circle-xmark"></i> Confirm reject
-                                        </button>
+                                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                        <button name="action" value="approve" class="px-3 py-1.5 rounded-md text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100"><i class="fa-solid fa-circle-check mr-1"></i>Approve</button>
                                     </form>
-                                </td>
-                            </tr>
-                            {% endif %}
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            {% endfor %}
+                                    {% endif %}
+                                    {% if report.status != "REJECTED" %}
+                                    <button type="button" onclick="document.getElementById('reject-{{ report.id }}').classList.toggle('hidden')" class="px-3 py-1.5 rounded-md text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-100"><i class="fa-solid fa-circle-xmark mr-1"></i>Reject</button>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% if role != 'SUPER_ADMIN' and report.status != "REJECTED" %}
+                    <tr id="reject-{{ report.id }}" class="hidden bg-rose-50/40">
+                        <td colspan="9" class="px-5 py-4">
+                            <form method="post" action="{% if role == 'ADMIN' %}{% url 'super_review_report' sub.id %}{% else %}{% url 'super_set_report_status' report.id %}{% endif %}" class="flex flex-col sm:flex-row gap-3 items-stretch">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <input type="hidden" name="action" value="reject">
+                                <textarea name="note" rows="2" {% if role == 'ADMIN' %}required{% endif %} placeholder="Why is this report rejected?{% if role == 'ADMIN' %} The admin will see this reason.{% endif %}" class="flex-1 rounded-lg border border-gray-200 text-sm p-2.5"></textarea>
+                                <button type="submit" class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700">Confirm reject</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endif %}
+                {% endwith %}
+                {% endfor %}
+                </tbody>
+            </table>
         </div>
-    {% else %}
-        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-10 text-center">
-            <i class="fa-solid fa-inbox text-3xl text-gray-300"></i>
-            <p class="mt-3 font-bold text-gray-900">No reports received yet</p>
-            <p class="text-sm text-gray-500 mt-1">When an admin sends a daily report to you, it appears here under its branch.</p>
+        {% if page.has_other_pages %}
+        <div class="px-5 py-4 border-t border-gray-100 flex items-center justify-between text-sm">
+            {% if page.has_previous %}<a class="font-semibold text-[#273B30] hover:underline" href="?{% if query %}{{ query }}&{% endif %}page={{ page.previous_page_number }}">← Previous</a>{% else %}<span></span>{% endif %}
+            <span class="text-gray-500">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}<a class="font-semibold text-[#273B30] hover:underline" href="?{% if query %}{{ query }}&{% endif %}page={{ page.next_page_number }}">Next →</a>{% else %}<span></span>{% endif %}
         </div>
-    {% endif %}
+        {% endif %}
+        {% else %}
+            <p class="px-6 py-10 text-center text-sm text-gray-500">No reports for this choice.</p>
+        {% endif %}
+    </div>
 {% endblock %}
