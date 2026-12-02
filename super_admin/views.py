@@ -334,10 +334,25 @@ def received_reports(request):
     branches = Branch.objects.order_by("name")
     raw_branch = request.GET.get("branch", "")
     branch = branches.filter(pk=int(raw_branch)).first() if raw_branch.isdigit() else None
-    try:
-        report_date = date.fromisoformat(request.GET.get("date", ""))
-    except ValueError:
-        report_date = None
+    # Report date in three parts, each optional ("None"): a year alone shows the whole year,
+    # year + month the whole month, year + month + day that one day. A month needs a year,
+    # and a day needs a month; a part without the one before it is ignored.
+    today = timezone.localdate()
+    first = DailyReport.objects.order_by("report_date").values_list("report_date", flat=True).first()
+    year_choices = list(range(today.year, (min(first.year, today.year) if first else today.year) - 1, -1))
+
+    def _part(name, low, high):
+        raw = request.GET.get(name, "")
+        return int(raw) if raw.isdigit() and low <= int(raw) <= high else None
+
+    year = _part("year", 2000, today.year + 1)
+    month = _part("month", 1, 12) if year else None
+    day = _part("day", 1, 31) if month else None
+    if day:
+        try:
+            date(year, month, day)
+        except ValueError:
+            day = None  # e.g. 31 February
 
     sent_by_admin = Q(staff__role=User.ADMIN, super_admin_submission__isnull=False)
     from_staff = Q(staff__role=User.STAFF)
@@ -347,8 +362,12 @@ def received_reports(request):
     )
     if branch:
         rows = rows.filter(branch=branch)
-    if report_date:
-        rows = rows.filter(report_date=report_date)
+    if year:
+        rows = rows.filter(report_date__year=year)
+    if month:
+        rows = rows.filter(report_date__month=month)
+    if day:
+        rows = rows.filter(report_date__day=day)
     rows = rows.select_related("branch", "staff", "super_admin_submission", "super_admin_submission__sent_by").annotate(
         received_at=Coalesce("super_admin_submission__sent_at", "created_at"),
     )
@@ -357,7 +376,7 @@ def received_reports(request):
     money = _money_totals(rows)
     page = Paginator(rows, RECEIVED_PAGE_SIZE).get_page(request.GET.get("page"))
     query = {k: v for k, v in (("source", source), ("branch", raw_branch if branch else ""),
-                               ("date", report_date.isoformat() if report_date else ""),
+                               ("year", year or ""), ("month", month or ""), ("day", day or ""),
                                ("order", order if order != "newest" else "")) if v}
     return render(request, "super_admin/received_reports.html", {
         "page": page,
@@ -368,7 +387,13 @@ def received_reports(request):
         "source": source,
         "order": order,
         "selected_branch": branch,
-        "report_date": report_date,
+        "year": year,
+        "month": month,
+        "day": day,
+        "year_choices": year_choices,
+        "month_choices": list(enumerate(["January", "February", "March", "April", "May", "June", "July",
+                                         "August", "September", "October", "November", "December"], start=1)),
+        "day_choices": range(1, 32),
         "query": urlencode(query),
     })
 
