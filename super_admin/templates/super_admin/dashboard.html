@@ -14,8 +14,8 @@
 {% block content %}
     {% package_alert_banner %}
 
-    <!-- Money summary, with a branch filter -->
-    <form method="get" class="flex flex-col sm:flex-row sm:items-end gap-3 mb-6">
+    <!-- Money summary, with a branch filter and a period filter (this month unless chosen otherwise) -->
+    <form method="get" class="flex flex-col sm:flex-row sm:items-end gap-3 mb-6 flex-wrap">
         <div>
             <label for="branch-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Show money for</label>
             <select id="branch-filter" name="branch" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white min-w-[240px] focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]">
@@ -25,10 +25,11 @@
                 {% endfor %}
             </select>
         </div>
+        {% include "admin_panel/_period_filter.html" %}
         <button type="submit" class="bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition">Show</button>
     </form>
 
-    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Money summary: {{ scope_label }}</h2>
+    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Money summary: {{ scope_label }} · {{ period.label }}</h2>
     <div class="grid grid-cols-2 xl:grid-cols-5 gap-5 mb-8">
         <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
             <p class="text-xs font-semibold text-gray-500">Total Revenue</p>

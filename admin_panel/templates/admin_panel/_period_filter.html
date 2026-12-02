@@ -1,0 +1,17 @@
+{# Period filter for a money summary. Put inside a GET form. Needs `period` (admin_panel/periods.py). #}
+<div>
+    <label for="period-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Period</label>
+    <select id="period-filter" name="period"
+            onchange="if (this.value !== 'month') { this.form.submit(); } else { document.getElementById('month-filter').focus(); }"
+            class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white min-w-[170px] focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]" style="width:auto">
+        {% for value, label in period.choices %}
+            <option value="{{ value }}" {% if value == period.key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+</div>
+<div>
+    <label for="month-filter" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
+    <input id="month-filter" type="month" name="month" value="{{ period.month }}"
+           onchange="document.getElementById('period-filter').value = 'month'; this.form.submit();"
+           class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#273B30]/20 focus:border-[#273B30]" style="width:auto">
+</div>

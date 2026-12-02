@@ -16,6 +16,7 @@ from accounts.models import Branch, StaffFeatureSetting, User
 from admin_panel.models import ReportSubmission
 from staff_panel.models import DailyReport
 from staff_panel.report_dates import chosen_report_date
+from admin_panel.periods import chosen_period, in_period
 
 from .forms import AdminAccountForm
 
@@ -134,7 +135,9 @@ def super_dashboard(request):
     selected_branch = next((branch for branch in branches if str(branch.pk) == selected), None)
 
     # A report counts toward the branch it was made for (DailyReport.branch), including the Super Admin's own.
-    all_reports = DailyReport.objects.all()
+    # The money summary covers the chosen period: this month unless the Period filter says otherwise.
+    period = chosen_period(request.GET)
+    all_reports = in_period(DailyReport.objects.all(), period)
     if selected_branch:
         money = _money_totals(all_reports.filter(branch=selected_branch))
         breakdown = []
@@ -152,6 +155,7 @@ def super_dashboard(request):
         "scope_label": selected_branch.name if selected_branch else "All branches",
         "money": money,
         "breakdown": breakdown,
+        "period": period,
         "admin_count": admins.count(),
         "active_admin_count": admins.filter(is_active=True).count(),
         "super_admin_count": User.objects.filter(role=User.SUPER_ADMIN, is_active=True).count(),

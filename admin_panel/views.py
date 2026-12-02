@@ -59,6 +59,7 @@ from admin_panel.models import LeaveType, ExpenseType
 from staff_panel.models import Requirement
 from admin_panel.forms import LeaveTypeForm, ExpenseTypeForm
 from admin_panel.payroll import parse_month, staff_payroll_rows
+from admin_panel.periods import chosen_period, in_period
 from accounts.access import branches_for, in_my_branch, is_admin_role, is_super_admin
 
 @login_required
@@ -66,7 +67,9 @@ def dashboard(request):
     if not is_admin_role(request.user):
         raise PermissionDenied
 
-    reports = in_my_branch(DailyReport.objects.all(), request.user, "staff")
+    # The money summary covers the chosen period: this month unless the Period filter says otherwise.
+    period = chosen_period(request.GET)
+    reports = in_period(in_my_branch(DailyReport.objects.all(), request.user, "staff"), period)
 
     total_revenue = sum(
         (report.total_revenue or Decimal("0.00"))
@@ -101,6 +104,8 @@ def dashboard(request):
         "total_payments": total_payments,
         "total_walkins": total_walkins,
         "net_amount": net_amount,
+        "report_count": reports.count(),
+        "period": period,
         "pending_count": pending_count,
         "staff_count": staff_count,
         "admin_count": admin_count,
