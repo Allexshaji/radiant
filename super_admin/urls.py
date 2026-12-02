@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import admin_work, report_review, views
+from . import admin_work, finance_statement, report_review, views
 
 urlpatterns = [
     path("", views.super_dashboard, name="super_dashboard"),
@@ -19,6 +19,13 @@ urlpatterns = [
     # The Super Admin's own branch reports: pick a branch and a date, then fill the report
     path("reports/", views.super_reports, name="super_reports"),
     path("reports/create/", views.super_report_create, name="super_report_create"),
+
+    # Download Report: the monthly Finance Statement, on screen and as a PDF (see finance_statement.py)
+    path("download-report/", finance_statement.download_report, name="super_download_report"),
+    path("download-report/pdf/", finance_statement.download_report_pdf, name="super_download_report_pdf"),
+    path("download-report/costs/add/", finance_statement.monthly_cost_add, name="super_monthly_cost_add"),
+    path("download-report/costs/<int:cost_id>/delete/", finance_statement.monthly_cost_delete,
+         name="super_monthly_cost_delete"),
 
     path("staff-access/", views.staff_access, name="super_staff_access"),
     path("staff-access/<int:user_id>/", views.staff_access_edit, name="super_staff_access_edit"),

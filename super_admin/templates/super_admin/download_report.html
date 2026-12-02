@@ -1,0 +1,160 @@
+{% extends "super_admin/base.html" %}
+
+{% block title %}Download Report{% endblock %}
+{% block heading %}Download Report{% endblock %}
+{% block subheading %}The monthly Finance Statement, made from the daily reports. Choose the month, check it below, then download it as a PDF.{% endblock %}
+
+{% block content %}
+    <!-- Filter + Download as PDF -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 flex flex-wrap gap-3 items-end">
+        <div>
+            <label for="month" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
+            <select id="month" name="month" onchange="this.form.submit()" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                {% for number, name in month_choices %}<option value="{{ number }}" {% if number == s.month %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="year" class="block text-xs font-semibold text-gray-600 mb-1.5">Year</label>
+            <select id="year" name="year" onchange="this.form.submit()" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                {% for y in year_choices %}<option value="{{ y }}" {% if y == s.year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
+            <select id="branch" name="branch" onchange="this.form.submit()" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                <option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.pk }}" {% if s.branch and b.pk == s.branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <noscript><button type="submit" class="bg-gray-100 text-gray-800 text-sm font-semibold px-5 py-2.5 rounded-lg">Show</button></noscript>
+        <a id="download-pdf" href="{% url 'super_download_report_pdf' %}?{{ query }}"
+           class="inline-flex items-center gap-2 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition">
+            <i class="fa-solid fa-file-pdf"></i> Download as PDF
+        </a>
+    </form>
+
+    <!-- Fixed costs that daily reports do not have: Rent, Staff Accommodation... -->
+    <details class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6" {% if not s.costs %}open{% endif %}>
+        <summary class="cursor-pointer text-sm font-semibold text-gray-800">
+            Monthly fixed costs for {{ s.month_name }} {{ s.year }} (Rent, Staff Accommodation…) · {{ s.costs|length }} added
+        </summary>
+        <form method="post" action="{% url 'super_monthly_cost_add' %}" class="mt-4 flex flex-wrap gap-3 items-end">
+            {% csrf_token %}
+            <input type="hidden" name="year" value="{{ s.year }}">
+            <input type="hidden" name="month" value="{{ s.month }}">
+            <input type="hidden" name="branch" value="{{ s.branch.pk|default:'' }}">
+            <div>
+                <label for="cost-title" class="block text-xs font-semibold text-gray-600 mb-1.5">Name</label>
+                <input id="cost-title" name="title" required maxlength="120" placeholder="Rent" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm">
+            </div>
+            <div>
+                <label for="cost-amount" class="block text-xs font-semibold text-gray-600 mb-1.5">Amount (₹)</label>
+                <input id="cost-amount" name="amount" type="number" min="1" step="0.01" required class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm w-36">
+            </div>
+            <div>
+                <label for="cost-branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
+                <select id="cost-branch" name="cost_branch" class="px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                    <option value="">Common (all branches)</option>
+                    {% for b in branches %}<option value="{{ b.pk }}" {% if s.branch and b.pk == s.branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg">Add</button>
+        </form>
+        {% if s.costs %}
+        <ul class="mt-4 divide-y divide-gray-100 text-sm">
+            {% for c in s.costs %}
+            <li class="py-2 flex items-center justify-between gap-3">
+                <span>{{ c.title }} <span class="text-gray-500">· {{ c.branch.name|default:"Common" }}</span></span>
+                <span class="flex items-center gap-4">
+                    <span class="font-semibold">₹{{ c.amount|floatformat:"-2g" }}</span>
+                    <form method="post" action="{% url 'super_monthly_cost_delete' c.pk %}" onsubmit="return confirm('Remove {{ c.title|escapejs }}?')">
+                        {% csrf_token %}
+                        <input type="hidden" name="year" value="{{ s.year }}">
+                        <input type="hidden" name="month" value="{{ s.month }}">
+                        <input type="hidden" name="branch" value="{{ s.branch.pk|default:'' }}">
+                        <button type="submit" class="text-[#D06B5D] hover:underline text-xs font-semibold">Remove</button>
+                    </form>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </details>
+
+    <!-- The statement: the same layout as the PDF -->
+    <div id="statement" class="bg-white rounded-xl shadow-sm border border-gray-200 max-w-4xl mx-auto p-8 sm:p-10 text-sm text-gray-800">
+        <h2 class="text-2xl font-bold text-[#273B30]">Finance Statement - Radiant Ayurveda</h2>
+        <p class="text-gray-500 mt-1">{{ s.scope }} | {{ s.month_name }} {{ s.year }}</p>
+
+        {% for sec in s.sections %}
+        <h3 class="text-base font-bold text-[#273B30] mt-7 mb-2">Expenses - {{ sec.branch.name }}</h3>
+        <table class="w-full border border-gray-200">
+            <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left w-14">No.</th><th class="px-3 py-1.5 text-left">Expense</th><th class="px-3 py-1.5 text-right w-40">Amount (₹)</th></tr></thead>
+            <tbody>
+                {% for desc, amount in sec.expenses %}
+                <tr class="border-t border-gray-200"><td class="px-3 py-1.5">{{ forloop.counter }}</td><td class="px-3 py-1.5">{{ desc }}</td><td class="px-3 py-1.5 text-right">{{ amount|floatformat:"-2g" }}</td></tr>
+                {% empty %}
+                <tr class="border-t border-gray-200"><td></td><td class="px-3 py-1.5 text-gray-500">No expenses this month</td><td class="px-3 py-1.5 text-right">0</td></tr>
+                {% endfor %}
+                <tr class="border-t border-gray-200 bg-[#EEF3EF] font-bold"><td></td><td class="px-3 py-1.5">Total</td><td class="px-3 py-1.5 text-right">{{ sec.expense_total|floatformat:"-2g" }}</td></tr>
+            </tbody>
+        </table>
+        {% endfor %}
+
+        <h3 class="text-base font-bold text-[#273B30] mt-7 mb-2">Salary Payable</h3>
+        <table class="w-full border border-gray-200">
+            <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left w-14">No.</th><th class="px-3 py-1.5 text-left">Name</th><th class="px-3 py-1.5 text-left">Branch</th><th class="px-3 py-1.5 text-right w-40">Salary (₹)</th></tr></thead>
+            <tbody>
+                {% for r in s.salaries %}
+                <tr class="border-t border-gray-200"><td class="px-3 py-1.5">{{ forloop.counter }}</td><td class="px-3 py-1.5">{{ r.name }} <span class="text-gray-500">({{ r.role }})</span></td><td class="px-3 py-1.5">{{ r.branch }}</td><td class="px-3 py-1.5 text-right">{{ r.amount|floatformat:"-2g" }}</td></tr>
+                {% empty %}
+                <tr class="border-t border-gray-200"><td></td><td class="px-3 py-1.5 text-gray-500" colspan="2">No salaries set</td><td class="px-3 py-1.5 text-right">0</td></tr>
+                {% endfor %}
+                <tr class="border-t border-gray-200 bg-[#EEF3EF] font-bold"><td></td><td class="px-3 py-1.5" colspan="2">Total</td><td class="px-3 py-1.5 text-right">{{ s.salary_total|floatformat:"-2g" }}</td></tr>
+            </tbody>
+        </table>
+
+        {% for sec in s.sections %}
+        <h3 class="text-base font-bold text-[#273B30] mt-7 mb-2">Customers and Revenue - {{ sec.branch.name }}</h3>
+        <div class="grid sm:grid-cols-2 gap-6">
+            <table class="w-full border border-gray-200 self-start">
+                <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left">Customer data</th><th class="px-3 py-1.5 text-right">Count</th></tr></thead>
+                <tbody>
+                    {% for label, count in sec.customers %}<tr class="border-t border-gray-200"><td class="px-3 py-1.5">{{ label }}</td><td class="px-3 py-1.5 text-right">{{ count }}</td></tr>{% endfor %}
+                </tbody>
+            </table>
+            <table class="w-full border border-gray-200 self-start">
+                <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left">Revenue split up</th><th class="px-3 py-1.5 text-right">Amount (₹)</th></tr></thead>
+                <tbody>
+                    {% for label, amount in sec.revenue %}<tr class="border-t border-gray-200"><td class="px-3 py-1.5">{{ label }}</td><td class="px-3 py-1.5 text-right">{{ amount|floatformat:"-2g" }}</td></tr>{% endfor %}
+                    <tr class="border-t border-gray-200 bg-[#EEF3EF] font-bold"><td class="px-3 py-1.5">Total</td><td class="px-3 py-1.5 text-right">{{ sec.revenue_total|floatformat:"-2g" }}</td></tr>
+                </tbody>
+            </table>
+        </div>
+        {% endfor %}
+
+        <h3 class="text-base font-bold text-[#273B30] mt-7 mb-2">Total Expense</h3>
+        <table class="w-full border border-gray-200">
+            <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left">Total expense</th><th class="px-3 py-1.5 text-right w-40">Amount (₹)</th></tr></thead>
+            <tbody>
+                {% for label, amount in s.summary %}<tr class="border-t border-gray-200"><td class="px-3 py-1.5">{{ label }}</td><td class="px-3 py-1.5 text-right">{{ amount|floatformat:"-2g" }}</td></tr>{% endfor %}
+                <tr class="border-t border-gray-200 bg-[#EEF3EF] font-bold"><td class="px-3 py-1.5">Total</td><td class="px-3 py-1.5 text-right">{{ s.total_expense|floatformat:"-2g" }}</td></tr>
+            </tbody>
+        </table>
+
+        <h3 class="text-base font-bold text-[#273B30] mt-7 mb-2">Closing Finance</h3>
+        <table class="w-full border border-gray-200">
+            <thead class="bg-[#273B30] text-white"><tr><th class="px-3 py-1.5 text-left">Closing finance</th><th class="px-3 py-1.5 text-right w-40">Amount (₹)</th></tr></thead>
+            <tbody>
+                <tr class="border-t border-gray-200"><td class="px-3 py-1.5">Total income</td><td class="px-3 py-1.5 text-right">{{ s.income|floatformat:"-2g" }}</td></tr>
+                <tr class="border-t border-gray-200"><td class="px-3 py-1.5">Total expense</td><td class="px-3 py-1.5 text-right">{{ s.total_expense|floatformat:"-2g" }}</td></tr>
+                <tr class="border-t border-gray-200 bg-[#EEF3EF] font-bold">
+                    {% if s.cash_needed > 0 %}<td class="px-3 py-1.5">Cash needed</td><td class="px-3 py-1.5 text-right text-[#D06B5D]">{{ s.cash_needed|floatformat:"-2g" }}</td>
+                    {% else %}<td class="px-3 py-1.5">Surplus</td><td class="px-3 py-1.5 text-right text-emerald-700">{{ s.surplus|floatformat:"-2g" }}</td>{% endif %}
+                </tr>
+            </tbody>
+        </table>
+
+        <p class="text-xs text-gray-400 mt-8">Prepared by {{ s.prepared_by }}</p>
+    </div>
+{% endblock %}

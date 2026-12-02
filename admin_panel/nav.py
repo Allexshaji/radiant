@@ -42,6 +42,8 @@ NAV_GROUPS = [  # (heading, items)
         ("super_admin", "Create Reports", "fa-solid fa-file-circle-plus", "super_reports",
          ["super_reports"]),
         ("super_admin", "My Reports", "fa-solid fa-pen-to-square", "admin_reports_add", MY_REPORT_PAGES),
+        ("super_admin", "Download Report", "fa-solid fa-file-pdf", "super_download_report",
+         ["super_download_report", "super_monthly_cost_add", "super_monthly_cost_delete"]),
     ]),
     ("Admin Work", [
         ("super_admin", "Admin Attendance", "fa-solid fa-user-clock", "super_admin_attendance",

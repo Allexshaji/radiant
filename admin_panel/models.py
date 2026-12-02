@@ -177,3 +177,24 @@ class ReportSubmission(models.Model):
 
     def __str__(self):
         return f"Report #{self.report_id} sent {self.sent_at:%d %b %Y}"
+
+
+class MonthlyCost(models.Model):
+    """A cost paid once a month that daily reports do not hold, e.g. Rent or Staff Accommodation.
+
+    Added by the Super Admin on the Download Report page. It shows in that month's Finance Statement.
+    A cost without a branch is a common cost of the whole business.
+    """
+    branch = models.ForeignKey(
+        'accounts.Branch', on_delete=models.CASCADE, null=True, blank=True, related_name='monthly_costs',
+    )
+    month = models.DateField(help_text="First day of the month")
+    title = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['month', 'branch__name', 'title']
+
+    def __str__(self):
+        return f"{self.title} - {self.month:%B %Y}"
