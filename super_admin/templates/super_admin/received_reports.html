@@ -65,6 +65,11 @@
         </a>
     </div>
 
+    {% if money.mismatches %}
+    <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 mb-4 text-sm font-semibold">
+        <i class="fa-solid fa-triangle-exclamation mr-1"></i>{{ money.mismatches }} report{{ money.mismatches|pluralize }} where Revenue and Payments are not the same. They are marked "Mismatch" in red below. Open them with Edit and correct the amounts.
+    </div>
+    {% endif %}
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {% if page.object_list %}
         <div class="overflow-x-auto">
@@ -96,16 +101,18 @@
                                     <span>Payments ₹{{ group.totals.payments|floatformat:2 }}</span>
                                     <span class="text-[#D06B5D]">Expenses ₹{{ group.totals.expenses|floatformat:2 }}</span>
                                     <span class="text-emerald-700">Net ₹{{ group.totals.net|floatformat:2 }}</span>
+                                    {% if group.totals.mismatches %}<span class="text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>{{ group.totals.mismatches }} mismatch{{ group.totals.mismatches|pluralize:"es" }}</span>{% endif %}
                                 </span>
                             </div>
                         </td>
                     </tr>
                 {% for report in group.reports %}
-                {% with role=report.staff.role sub=report.super_admin_submission %}
-                    <tr class="hover:bg-gray-50/50 align-top">
+                {% with role=report.staff.role sub=report.super_admin_submission revenue=report.total_revenue payments=report.total_payments %}
+                    <tr class="{% if revenue != payments %}bg-rose-50/60 hover:bg-rose-50{% else %}hover:bg-gray-50/50{% endif %} align-top">
                         <td class="px-5 py-3">
                             <div class="font-bold text-gray-900">#{{ report.id }} · {{ report.report_date|date:"d M Y" }}</div>
                             <div class="text-xs mt-0.5 font-semibold {% if report.status == 'APPROVED' %}text-emerald-700{% elif report.status == 'REJECTED' %}text-rose-700{% else %}text-amber-700{% endif %}">{{ report.get_status_display }}</div>
+                            {% if revenue != payments %}<div class="mt-1"><span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide bg-rose-600 text-white" title="Revenue and Payments should be the same">Mismatch</span></div>{% endif %}
                             {% if report.status == "REJECTED" and sub.review_note %}<div class="text-xs text-rose-600 mt-1">Reason: {{ sub.review_note }}</div>{% endif %}
                         </td>
                         <td class="px-5 py-3">
@@ -118,8 +125,9 @@
                         <td class="px-5 py-3 text-gray-700">{{ report.branch.name }}</td>
                         <td class="px-5 py-3 text-gray-600 whitespace-nowrap">{{ report.received_at|date:"d M Y, P" }}</td>
                         <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_walkins }}</td>
-                        <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_revenue|floatformat:2 }}</td>
-                        <td class="px-5 py-3 text-right font-semibold text-gray-700">{{ report.total_payments|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-right font-semibold {% if revenue != payments %}text-rose-700{% else %}text-gray-700{% endif %}">{{ revenue|floatformat:2 }}</td>
+                        <td class="px-5 py-3 text-right font-semibold {% if revenue != payments %}text-rose-700{% else %}text-gray-700{% endif %}">{{ payments|floatformat:2 }}
+                            {% if revenue != payments %}<div class="text-[11px] font-semibold">Difference ₹{{ report.money_difference|floatformat:2 }}</div>{% endif %}</td>
                         <td class="px-5 py-3 text-right font-semibold text-[#D06B5D]">{{ report.total_expenses|floatformat:2 }}</td>
                         <td class="px-5 py-3">
                             <div class="flex flex-wrap justify-end gap-2">

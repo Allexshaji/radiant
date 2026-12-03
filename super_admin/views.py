@@ -35,10 +35,15 @@ def _money_totals(reports):
         "expenses": Decimal("0.00"),
         "walkins": 0,
         "reports": 0,
+        "mismatches": 0,  # reports whose Revenue total and Payments total are not the same
     }
     for report in reports:
-        totals["revenue"] += report.total_revenue or Decimal("0.00")
-        totals["payments"] += report.total_payments or Decimal("0.00")
+        revenue = report.total_revenue or Decimal("0.00")
+        payments = report.total_payments or Decimal("0.00")
+        totals["revenue"] += revenue
+        totals["payments"] += payments
+        if revenue != payments:
+            totals["mismatches"] += 1
         totals["expenses"] += report.total_expenses or Decimal("0.00")
         totals["walkins"] += report.total_walkins or 0
         totals["reports"] += 1
@@ -403,6 +408,8 @@ def received_reports(request):
     for report in page.object_list:
         if not groups or groups[-1]["branch"].pk != report.branch_id:
             groups.append({"branch": report.branch, "totals": branch_totals[report.branch_id], "reports": []})
+        # Revenue and Payments should match; the difference is shown in red when they do not.
+        report.money_difference = abs(report.total_revenue - report.total_payments)
         groups[-1]["reports"].append(report)
     query = {k: v for k, v in (("source", source), ("branch", raw_branch if branch else ""),
                                ("from", date_from.isoformat() if date_from else ""),
