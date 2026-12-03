@@ -66,6 +66,21 @@
             <p class="text-xl font-bold text-emerald-700 mt-1">{{ money.active_packages }}</p>
             <p class="text-[11px] text-gray-400 mt-0.5">Bought in these dates, still running</p>
         </a>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p class="text-xs text-gray-500 font-semibold"><i class="fa-solid fa-hand-holding-medical mr-1"></i>Total Treatment</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ money.treatments }}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">From the walk-ins</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p class="text-xs text-gray-500 font-semibold"><i class="fa-solid fa-box-open mr-1"></i>New Packages</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ money.new_packages }}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">From the walk-ins</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
+            <p class="text-xs text-gray-500 font-semibold"><i class="fa-solid fa-spa mr-1"></i>Regular Massage</p>
+            <p class="text-xl font-bold text-gray-900 mt-1">{{ money.regular_massages }}</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">From the walk-ins</p>
+        </div>
     </div>
 
     {% if money.mismatches %}

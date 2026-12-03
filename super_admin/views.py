@@ -458,6 +458,13 @@ def received_reports(request):
         packages = packages.filter(purchase_date__lte=date_to)
     money["new_customers"] = customers.count()
     money["active_packages"] = packages.count()
+    # From the walk-ins of the same reports (all filters apply): treatments, new packages, regular massages.
+    walkin_counts = rows.aggregate(
+        treatments=Sum("walkins__treatment_count"),
+        new_packages=Sum("walkins__package_count"),
+        regular_massages=Sum("walkins__normal_massage_count"),
+    )
+    money.update({key: value or 0 for key, value in walkin_counts.items()})
     # The two cards link to the Customers and All Packages pages with the same branch and dates,
     # so clicking shows exactly the people behind the count.
     package_query = urlencode({k: v for k, v in (
