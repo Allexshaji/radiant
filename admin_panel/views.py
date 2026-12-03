@@ -630,11 +630,21 @@ def all_staff_view(request):
         role=User.STAFF
     ), request.user).select_related("branch")
 
+    # The Super Admin can narrow the list to one branch (?branch=<id>). An admin only sees their own branch.
+    is_super = request.user.role == User.SUPER_ADMIN
+    branches = Branch.objects.order_by("name") if is_super else None
+    raw_branch = request.GET.get("branch", "")
+    selected_branch = branches.filter(pk=int(raw_branch)).first() if is_super and raw_branch.isdigit() else None
+    if selected_branch:
+        staff_members = staff_members.filter(branch=selected_branch)
+
     return render(
         request,
         "admin_panel/staff/all_staff.html",
         {
-            "staff_members": staff_members
+            "staff_members": staff_members.order_by("branch__name", "full_name", "username"),
+            "branches": branches,
+            "selected_branch": selected_branch,
         }
     )
 
@@ -714,6 +724,17 @@ def edit_staff_view(request, staff_id):
         staff.is_approved = request.POST.get("is_approved") == "on"
         staff.is_active = request.POST.get("is_active") == "on"
 
+        # Only the Super Admin can change the role: Staff, or Admin (an admin needs a branch).
+        new_role = request.POST.get("role", User.STAFF)
+        if request.user.role == User.SUPER_ADMIN and new_role == User.ADMIN:
+            if staff.branch is None:
+                messages.error(request, "Choose a branch before making this person an admin.")
+                return render(request, "admin_panel/staff/edit_staff.html", {
+                    "staff": staff, "branches": branches, "can_change_role": True, "chosen_role": User.ADMIN,
+                })
+            staff.role = User.ADMIN
+            staff.is_approved = True
+
         password = request.POST.get("password")
 
         # Change password only if entered
@@ -721,6 +742,14 @@ def edit_staff_view(request, staff_id):
             staff.password = make_password(password)
 
         staff.save()
+
+        if staff.role == User.ADMIN:
+            messages.success(
+                request,
+                f"{staff.full_name or staff.username} is now an admin of {staff.branch.name}. "
+                "They are listed under Admin Work → Admin Accounts."
+            )
+            return redirect("all_staff")
 
         messages.success(
             request,
@@ -734,6 +763,8 @@ def edit_staff_view(request, staff_id):
         "admin_panel/staff/edit_staff.html",
         {
             "staff": staff,
+            "can_change_role": request.user.role == User.SUPER_ADMIN,
+            "chosen_role": User.STAFF,
             "branches": branches
         }
     )

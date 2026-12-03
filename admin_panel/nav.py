@@ -33,9 +33,6 @@ NAV_GROUPS = [  # (heading, items)
     ]),
     ("Super Admin", [
         ("super_admin", "Super Dashboard", "fa-solid fa-crown", "super_dashboard", ["super_dashboard"]),
-        ("super_admin", "Admin Accounts", "fa-solid fa-user-gear", "super_admin_list",
-         ["super_admin_list", "super_admin_edit"]),
-        ("super_admin", "Add Admin", "fa-solid fa-user-plus", "super_admin_create", ["super_admin_create"]),
         ("super_admin", "Add Branch", "fa-solid fa-plus", "branch_create", ["branch_create"]),
         ("super_admin", "Received Reports", "fa-solid fa-inbox", "super_received_reports",
          ["super_received_reports", "super_received_payments"]),
@@ -52,6 +49,9 @@ NAV_GROUPS = [  # (heading, items)
          ["super_admin_admin_leave"]),
         ("super_admin", "Admin Reports", "fa-solid fa-file-pen", "super_admin_reports",
          ["super_admin_reports"]),
+        ("super_admin", "Add Admin", "fa-solid fa-user-plus", "super_admin_create", ["super_admin_create"]),
+        ("super_admin", "Admin Accounts", "fa-solid fa-user-gear", "super_admin_list",
+         ["super_admin_list", "super_admin_edit"]),
     ]),
     ("Staff", [
         ("staff", "Pending Approvals", "fa-solid fa-user-clock", "pending_staff_approval",
@@ -107,9 +107,6 @@ NAV_GROUPS = [  # (heading, items)
     ]),
     ("Organisation", [
         ("branches", "Branches", "fa-solid fa-code-branch", "branch_list", ["branch_list", "delete_branch"]),
-    ]),
-    ("Admins", [
-        ("admins", "All Admins", "fa-solid fa-user-shield", "all_admins", ["all_admins", "delete_admin"]),
     ]),
 ]
 

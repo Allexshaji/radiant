@@ -131,6 +131,20 @@
                             </select>
                             <i class="fa-solid fa-chevron-down absolute right-4 top-[38px] text-[10px] text-gray-400 pointer-events-none"></i>
                         </div>
+
+                        {% if can_change_role %}
+                        <!-- Role (Super Admin only) -->
+                        <div class="sm:col-span-2 relative">
+                            <label for="role" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Role</label>
+                            <select id="role" name="role"
+                                class="w-full appearance-none bg-[#F8F9FA] border border-gray-200 rounded-lg px-4 py-2.5 pr-10 text-sm font-medium text-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-200 focus:border-gray-400 transition-colors shadow-sm cursor-pointer">
+                                <option value="STAFF" {% if chosen_role != 'ADMIN' %}selected{% endif %}>Staff</option>
+                                <option value="ADMIN" {% if chosen_role == 'ADMIN' %}selected{% endif %}>Admin</option>
+                            </select>
+                            <i class="fa-solid fa-chevron-down absolute right-4 top-[38px] text-[10px] text-gray-400 pointer-events-none"></i>
+                            <p class="mt-2 text-xs text-gray-500">Choose Admin to make this person the admin of the branch above. They will then log in to the admin panel and leave the staff list.</p>
+                        </div>
+                        {% endif %}
                     </div>
 
                     <!-- Permissions & Status (Checkboxes) -->
