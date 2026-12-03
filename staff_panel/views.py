@@ -375,6 +375,28 @@ def attendance_context(staff, filter_type):
     return context
 
 
+def own_month_summary(person, params):
+    """The monthly history (?month= &year=) for the attendance page, with the header numbers for that month."""
+    from super_admin.attendance_sheet import own_month_context
+
+    month = own_month_context(person, params)
+    summary = month["month_summary"]
+    month["range_label"] = f"{month['sheet_month_name']} {month['sheet_year']}"
+    month["total_attendance"] = summary["checked_in"]
+    month["total_leave_days"] = summary["leave_paid"] + summary["leave_unpaid"]
+    # Days in this month covered by leave that is still waiting for approval.
+    first = date(month["sheet_year"], month["sheet_month"], 1)
+    last = (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    pending = set()
+    for leave in LeaveApplication.objects.filter(staff=person, status="pending", start_date__lte=last, end_date__gte=first):
+        day = max(leave.start_date, first)
+        while day <= min(leave.end_date, last):
+            pending.add(day)
+            day += timedelta(days=1)
+    month["pending_leave_days"] = len(pending)
+    return month
+
+
 @login_required
 def attendance_page(request):
     staff = request.user
@@ -393,7 +415,8 @@ def attendance_page(request):
         messages.error(request, 'Your account does not have a branch assigned.')
         return redirect('staff_dashboard')
 
-    context = attendance_context(staff, request.GET.get('filter', 'month'))
+    context = attendance_context(staff, 'month')
+    context.update(own_month_summary(staff, request.GET))
     return render(request, 'staff_panel/attendance.html', context)
 
 

@@ -22,7 +22,7 @@ from admin_panel.models import LeaveType, Salary
 from admin_panel.payroll import monthly_summary
 from staff_panel.forms import LeaveApplicationForm
 from staff_panel.models import LeaveApplication
-from staff_panel.views import _flash_check_result, attendance_context
+from staff_panel.views import _flash_check_result, attendance_context, own_month_summary
 
 
 def my_work_required(view):
@@ -55,7 +55,8 @@ def my_attendance(request):
         messages.error(request, "Your account does not have a branch assigned.")
         return redirect("admin_dashboard")
 
-    context = attendance_context(user, request.GET.get("filter", "month"))
+    context = attendance_context(user, "month")
+    context.update(own_month_summary(user, request.GET))
     return render(request, "admin_panel/my_work/attendance.html", context)
 
 

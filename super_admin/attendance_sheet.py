@@ -282,3 +282,36 @@ def employee_sheet(request, user_id):
 @require_POST
 def set_override(request):
     return save_override(request, _employees(), SUPER_PAGES)
+
+
+# --- A person's own attendance history (staff Attendance page, admin My Attendance page) ------
+
+def own_month_context(person, params):
+    """The person's own month, day by day, for ?month= and ?year= (default this month). Read only.
+
+    Same rules as the sheets above (check-ins, approved leave, the Super Admin's or admin's changes),
+    plus where they checked in that day.
+    """
+    today = timezone.localdate()
+    year, month = _month(params, today)
+    first, last = month_range(date(year, month, 1))
+    cells = month_cells([person], first, last, today)[person.pk]
+    places = {}
+    shifts = Attendance.objects.filter(staff=person, date__gte=first, date__lte=last).prefetch_related("activities")
+    for shift in shifts:
+        checkin = shift.latest_checkin
+        if checkin is not None:
+            places[shift.date] = checkin.location_text
+    for cell in cells:
+        cell["place"] = places.get(cell["date"], "")
+    joined_year = person.date_joined.year if person.date_joined else today.year
+    choices = _choices(today, joined_year)
+    return {
+        "month_rows": list(reversed([c for c in cells if c["kind"] != UPCOMING])),  # newest day first
+        "month_summary": _summary(cells),
+        "sheet_year": year,
+        "sheet_month": month,
+        "sheet_month_name": MONTH_NAMES[month - 1],
+        "sheet_year_choices": choices["year_choices"],
+        "sheet_month_choices": choices["month_choices"],
+    }
