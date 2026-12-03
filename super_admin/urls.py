@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import admin_work, finance_statement, report_review, views
+from . import admin_work, attendance_sheet, finance_statement, report_review, views
 
 urlpatterns = [
     path("", views.super_dashboard, name="super_dashboard"),
@@ -30,6 +30,10 @@ urlpatterns = [
 
     path("staff-access/", views.staff_access, name="super_staff_access"),
     path("staff-access/<int:user_id>/", views.staff_access_edit, name="super_staff_access_edit"),
+
+    # Attendance Employees: every staff member and admin, and a monthly sheet for each (see attendance_sheet.py)
+    path("attendance/", attendance_sheet.employee_list, name="super_attendance_employees"),
+    path("attendance/<int:user_id>/", attendance_sheet.employee_sheet, name="super_attendance_sheet"),
 
     # Admin work: an admin's attendance, leave and salary (see super_admin/admin_work.py)
     path("admin-attendance/", admin_work.admin_attendance, name="super_admin_attendance"),

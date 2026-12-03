@@ -1,0 +1,81 @@
+{% extends "super_admin/base.html" %}
+
+{% block title %}Attendance Employees{% endblock %}
+{% block heading %}Attendance Employees{% endblock %}
+{% block subheading %}Every staff member and admin. Press View to open their monthly attendance sheet.{% endblock %}
+
+{% block content %}
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div>
+            <label for="q" class="block text-xs font-semibold text-gray-600 mb-1.5">Search</label>
+            <input id="q" name="q" value="{{ query }}" placeholder="Name, username or email" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm">
+        </div>
+        <div>
+            <label for="role" class="block text-xs font-semibold text-gray-600 mb-1.5">Role</label>
+            <select id="role" name="role" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                {% for value, label in role_filters %}<option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
+            <select id="branch" name="branch" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                <option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="flex-1 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg">Show</button>
+            {% if query or role or selected_branch %}<a href="{% url 'super_attendance_employees' %}" class="px-4 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
+        </div>
+    </form>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">People</p><p class="text-xl font-bold text-gray-900 mt-1">{{ counts.people }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Checked in today</p><p class="text-xl font-bold text-emerald-700 mt-1">{{ counts.checked_in }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">On leave today</p><p class="text-xl font-bold text-amber-700 mt-1">{{ counts.leave }}</p></div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Not checked in today</p><p class="text-xl font-bold text-rose-700 mt-1">{{ counts.missed }}</p></div>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        {% if rows %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50/50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Name</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Role</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Branch</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Joined</th>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Today</th>
+                        <th class="px-5 py-3"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    {% for row in rows %}{% with p=row.person %}
+                    <tr class="hover:bg-gray-50/50">
+                        <td class="px-5 py-3">
+                            <div class="font-bold text-gray-900">{{ p.full_name|default:p.get_full_name|default:p.username }}</div>
+                            <div class="text-xs text-gray-500">{{ p.email }}{% if not p.is_active %} · <span class="text-rose-600 font-semibold">Inactive</span>{% elif p.role == 'STAFF' and not p.is_approved %} · <span class="text-amber-700 font-semibold">Not approved</span>{% endif %}</div>
+                        </td>
+                        <td class="px-5 py-3"><span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide {% if p.role == 'ADMIN' %}bg-indigo-50 text-indigo-700{% else %}bg-emerald-50 text-emerald-700{% endif %}">{% if p.role == 'ADMIN' %}Admin{% else %}Staff{% endif %}</span></td>
+                        <td class="px-5 py-3 text-gray-700">{{ p.branch.name|default:"-" }}</td>
+                        <td class="px-5 py-3 text-gray-600 whitespace-nowrap">{{ p.date_joined|date:"d M Y" }}</td>
+                        <td class="px-5 py-3">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold
+                                {% if row.kind == 'checked_in' %}bg-emerald-100 text-emerald-800{% elif row.kind == 'leave_paid' or row.kind == 'leave_unpaid' %}bg-amber-100 text-amber-800{% elif row.kind == 'missed' %}bg-rose-100 text-rose-800{% else %}bg-gray-100 text-gray-700{% endif %}">
+                                {% if row.kind == 'checked_in' %}<i class="fa-solid fa-check mr-1"></i>{% endif %}{{ row.status }}
+                            </span>
+                        </td>
+                        <td class="px-5 py-3 text-right">
+                            <a href="{% url 'super_attendance_sheet' p.pk %}" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F0F3F1] text-gray-900 hover:bg-[#E3EAE6]"><i class="fa-solid fa-eye mr-1"></i>View</a>
+                        </td>
+                    </tr>
+                    {% endwith %}{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="px-6 py-10 text-center text-sm text-gray-500">No staff or admins for this choice.</p>
+        {% endif %}
+    </div>
+{% endblock %}

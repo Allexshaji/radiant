@@ -44,10 +44,10 @@ NAV_GROUPS = [  # (heading, items)
         ("super_admin", "My Reports", "fa-solid fa-pen-to-square", "admin_reports_add", MY_REPORT_PAGES),
         ("super_admin", "Download Report", "fa-solid fa-file-pdf", "super_download_report",
          ["super_download_report", "super_monthly_cost_add", "super_monthly_cost_delete"]),
+        ("super_admin", "Attendance Employees", "fa-solid fa-calendar-check", "super_attendance_employees",
+         ["super_attendance_employees", "super_attendance_sheet"]),
     ]),
     ("Admin Work", [
-        ("super_admin", "Admin Attendance", "fa-solid fa-user-clock", "super_admin_attendance",
-         ["super_admin_attendance"]),
         ("super_admin", "Admin Leave", "fa-solid fa-envelope-open", "super_admin_admin_leave",
          ["super_admin_admin_leave"]),
         ("super_admin", "Admin Reports", "fa-solid fa-file-pen", "super_admin_reports",
@@ -59,7 +59,8 @@ NAV_GROUPS = [  # (heading, items)
         ("staff", "All Staff", "fa-solid fa-users", "all_staff", ["all_staff", "edit_staff", "delete_staff"]),
         ("super_admin", "Staff Control", "fa-solid fa-sliders", "super_staff_control",
          ["super_staff_control", "super_staff_access", "super_staff_access_edit"]),
-        ("attendance", "Staff Attendance", "fa-solid fa-calendar-check", "all_staff_attendance",
+        # Admins only: the Super Admin uses "Attendance Employees" instead.
+        ("staff_attendance", "Staff Attendance", "fa-solid fa-calendar-check", "all_staff_attendance",
          ["all_staff_attendance", "staff_attendance_history"]),
         # Admins: the two staff report pages. The Super Admin: one "Staff Reports" page instead.
         ("admin_reports", "All Staff Reports", "fa-solid fa-file-invoice", "all_staff_reports_list",

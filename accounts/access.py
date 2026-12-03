@@ -235,7 +235,10 @@ def staff_feature_states():
 
 
 # Sidebar keys that are on for an admin (while the named section is on) and off for the Super Admin.
-ADMIN_ONLY_KEYS = {"my_reports": "reports", "admin_reports": "reports", "admin_salary": "salary"}
+ADMIN_ONLY_KEYS = {
+    "my_reports": "reports", "admin_reports": "reports", "admin_salary": "salary",
+    "staff_attendance": "attendance",
+}
 
 
 class Permissions:
@@ -245,7 +248,7 @@ class Permissions:
         "staff", "attendance", "reports", "requirements", "leave",
         "expenses", "salary", "branches", "admins", "super_admin", "packages",
         "my_attendance", "my_leave", "my_salary", "my_profile",
-        "my_reports", "admin_reports", "admin_salary",
+        "my_reports", "admin_reports", "admin_salary", "staff_attendance",
     }
 
     def __init__(self, user):
@@ -262,7 +265,8 @@ class Permissions:
         if key in ADMIN_ONLY_KEYS:
             # Sidebar only: pages an admin uses that the Super Admin has its own version of.
             # My Reports sits under Super Admin, "Staff Reports" under Staff, and the Super Admin's
-            # Salary Management (staff and admins together) under Finance.
+            # Salary Management (staff and admins together) under Finance, and its
+            # Attendance Employees (staff and admins together) instead of Staff Attendance.
             return role == User.ADMIN and ADMIN_ONLY_KEYS[key] not in (self.user.blocked_sections or [])
         if role == User.SUPER_ADMIN:
             return key not in MY_WORK_SECTIONS
