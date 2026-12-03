@@ -1,0 +1,90 @@
+{% extends "super_admin/base.html" %}
+
+{% block title %}Payments{% endblock %}
+{% block heading %}Payments{% endblock %}
+{% block subheading %}How customers paid: Cash, Cheque, Card or GPay. How many people paid each way and how much came in, for the reports you choose.{% endblock %}
+
+{% block content %}
+    <a href="{% url 'super_received_reports' %}{% if query %}?{{ query }}{% endif %}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900 mb-4">
+        <i class="fa-solid fa-arrow-left"></i> Back to Received Reports
+    </a>
+
+    <!-- The same filters as Received Reports -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-end">
+        <div>
+            <label for="source" class="block text-xs font-semibold text-gray-600 mb-1.5">From</label>
+            <select id="source" name="source" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                {% for value, label in sources %}<option value="{{ value }}" {% if value == source %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
+            <select id="branch" name="branch" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+                <option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="from" class="block text-xs font-semibold text-gray-600 mb-1.5">From date</label>
+            <input type="date" id="from" name="from" value="{{ date_from|date:'Y-m-d' }}" class="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+        </div>
+        <div>
+            <label for="to" class="block text-xs font-semibold text-gray-600 mb-1.5">To date</label>
+            <input type="date" id="to" name="to" value="{{ date_to|date:'Y-m-d' }}" class="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="flex-1 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition">Show</button>
+            {% if query %}<a href="{% url 'super_received_payments' %}" class="px-4 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
+        </div>
+    </form>
+
+    <!-- One card for each way of paying -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        {% for m in methods %}
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+            <p class="text-sm font-bold text-gray-700"><i class="{{ m.icon }} text-gray-400 mr-1.5"></i>{{ m.label }}</p>
+            <p class="text-3xl font-extrabold text-gray-900 mt-3">{{ m.people }}</p>
+            <p class="text-xs text-gray-500 font-semibold">{{ m.people|pluralize:"person,people" }} paid</p>
+            <p class="text-lg font-bold text-[#273B30] mt-3">₹{{ m.amount|floatformat:2 }}</p>
+        </div>
+        {% endfor %}
+        <div class="bg-emerald-50 rounded-xl border border-emerald-100 shadow-sm p-5">
+            <p class="text-sm font-bold text-emerald-800">Total</p>
+            <p class="text-3xl font-extrabold text-emerald-900 mt-3">{{ people }}</p>
+            <p class="text-xs text-emerald-700 font-semibold">{{ people|pluralize:"person,people" }} paid</p>
+            <p class="text-lg font-bold text-emerald-900 mt-3">₹{{ amount|floatformat:2 }}</p>
+        </div>
+    </div>
+
+    <!-- Branch by branch -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100 text-sm font-bold text-gray-900">Branch wise · {{ report_count }} report{{ report_count|pluralize }}</div>
+        {% if by_branch %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50/50 border-b border-gray-100">
+                    <tr>
+                        <th class="px-5 py-3 font-semibold text-gray-600">Branch</th>
+                        {% for m in methods %}<th class="px-5 py-3 font-semibold text-gray-600 text-right">{{ m.label }}</th>{% endfor %}
+                        <th class="px-5 py-3 font-semibold text-gray-600 text-right">Total</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-50">
+                    {% for row in by_branch %}
+                    <tr>
+                        <td class="px-5 py-3 font-bold text-gray-900">{{ row.branch.name }}<span class="block text-xs font-medium text-gray-500">{{ row.reports }} report{{ row.reports|pluralize }}</span></td>
+                        {% for m in row.methods %}
+                        <td class="px-5 py-3 text-right"><span class="font-bold text-gray-900">{{ m.people }}</span> <span class="text-xs text-gray-500">{{ m.people|pluralize:"person,people" }}</span><span class="block text-xs text-gray-600">₹{{ m.amount|floatformat:2 }}</span></td>
+                        {% endfor %}
+                        <td class="px-5 py-3 text-right"><span class="font-bold text-emerald-800">{{ row.people }}</span> <span class="text-xs text-gray-500">{{ row.people|pluralize:"person,people" }}</span><span class="block text-xs font-semibold text-emerald-800">₹{{ row.amount|floatformat:2 }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="px-6 py-10 text-center text-sm text-gray-500">No reports for this choice.</p>
+        {% endif %}
+    </div>
+    <p class="text-xs text-gray-400 mt-3">The number of people comes from the daily reports, where staff enter how many customers paid each way. Reports made before this was added show 0 people.</p>
+{% endblock %}

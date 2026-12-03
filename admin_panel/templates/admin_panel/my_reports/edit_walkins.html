@@ -35,8 +35,9 @@
                         <th class="px-2 py-4 text-center">Consultation</th>
                         <th class="px-2 py-4 text-center">Sales</th>
                         <th class="px-2 py-4 text-center">Cash</th>
-                        <th class="px-2 py-4 text-center">GPay / UPI</th>
+                        <th class="px-2 py-4 text-center">Cheque</th>
                         <th class="px-2 py-4 text-center">Card</th>
+                        <th class="px-2 py-4 text-center">GPay / UPI</th>
                         <th class="px-2 py-4 text-center">Total Payments</th>
                     </tr>
                 </thead>
@@ -48,16 +49,17 @@
                         <td class="px-2 py-3 min-w-[90px]">{{ form.normal_massage_count }}{% for error in form.normal_massage_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
                         <td class="px-2 py-3 min-w-[90px]">{{ form.consultation_count }}{% for error in form.consultation_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
                         <td class="px-2 py-3 min-w-[90px]">{{ form.sales_count }}{% for error in form.sales_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
-                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.cash }}{% for error in payment_form.cash.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
-                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.gpay }}{% for error in payment_form.gpay.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
-                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.card }}{% for error in payment_form.card.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
+                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.cash }}<div class="mt-1.5">{{ payment_form.cash_count }}</div>{% for error in payment_form.cash.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}{% for error in payment_form.cash_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
+                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.cheque }}<div class="mt-1.5">{{ payment_form.cheque_count }}</div>{% for error in payment_form.cheque.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}{% for error in payment_form.cheque_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
+                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.card }}<div class="mt-1.5">{{ payment_form.card_count }}</div>{% for error in payment_form.card.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}{% for error in payment_form.card_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
+                        <td class="px-2 py-3 min-w-[130px]">{{ payment_form.gpay }}<div class="mt-1.5">{{ payment_form.gpay_count }}</div>{% for error in payment_form.gpay.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}{% for error in payment_form.gpay_count.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</td>
                         <td class="px-2 py-3 text-center font-bold text-[#273B30] whitespace-nowrap" id="live-payment-total">₹0.00</td>
                     </tr>
                 </tbody>
             </table>
         </div>
 
-        <p class="px-6 py-3 text-xs text-gray-500 border-t border-gray-100">An empty payment box counts as 0.</p>
+        <p class="px-6 py-3 text-xs text-gray-500 border-t border-gray-100">Under each amount, enter how many customers paid that way. An empty box counts as 0.</p>
 
         <div class="px-6 py-5 border-t border-gray-100 bg-[#F8F9FA] flex flex-col-reverse sm:flex-row justify-between gap-3">
             {% if can.reports %}<a href="{% url 'admin_walkins_history' %}" class="px-6 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-semibold rounded-lg hover:bg-gray-50 transition shadow-sm text-center">
@@ -91,10 +93,10 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("live-walkins").textContent = isNaN(number) ? "0" : String(number);
     }
     function updatePaymentTotal() {
-        const total = value("cash") + value("gpay") + value("card");
+        const total = value("cash") + value("gpay") + value("card") + value("cheque");
         document.getElementById("live-payment-total").textContent = "₹" + total.toFixed(2);
     }
-    document.querySelectorAll('input[name="cash"], input[name="gpay"], input[name="card"]').forEach(function (input) {
+    document.querySelectorAll('input[name="cash"], input[name="gpay"], input[name="card"], input[name="cheque"]').forEach(function (input) {
         input.addEventListener("input", updatePaymentTotal);
     });
     const walkinInput = document.querySelector('input[name="total_walkins"]');

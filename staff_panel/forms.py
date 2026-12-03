@@ -96,30 +96,34 @@ class RevenueBreakdownForm(forms.ModelForm):
 
 
 class PaymentSummaryForm(forms.ModelForm):
+    """Amount received and number of customers, for each way of paying."""
     class Meta:
         model = PaymentSummary
 
         fields = [
-            "cash",
-            "gpay",
-            "card",
+            "cash", "cash_count",
+            "gpay", "gpay_count",
+            "card", "card_count",
+            "cheque", "cheque_count",
         ]
 
         widgets = {
-            "cash": forms.NumberInput(attrs={
-                "class": "w-full p-2.5 border border-gray-300 rounded-lg",
-                "step": "0.01",
-            }),
-
-            "gpay": forms.NumberInput(attrs={
-                "class": "w-full p-2.5 border border-gray-300 rounded-lg",
-                "step": "0.01",
-            }),
-
-            "card": forms.NumberInput(attrs={
-                "class": "w-full p-2.5 border border-gray-300 rounded-lg",
-                "step": "0.01",
-            }),
+            **{
+                name: forms.NumberInput(attrs={
+                    "class": "w-full p-2.5 border border-gray-300 rounded-lg",
+                    "step": "0.01",
+                    "placeholder": "Amount",
+                })
+                for name in ("cash", "gpay", "card", "cheque")
+            },
+            **{
+                name: forms.NumberInput(attrs={
+                    "class": "w-full p-2 border border-gray-200 rounded-lg text-sm",
+                    "min": "0",
+                    "placeholder": "No. of people",
+                })
+                for name in ("cash_count", "gpay_count", "card_count", "cheque_count")
+            },
         }
 
 

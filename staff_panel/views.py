@@ -518,7 +518,7 @@ def delete_report(request, report_id):
 def _payment_data(post):
     """Empty payment boxes count as 0, so staff only type the amounts they received."""
     data = post.copy()
-    for key in ("cash", "gpay", "card"):
+    for key in ("cash", "gpay", "card", "cheque", "cash_count", "gpay_count", "card_count", "cheque_count"):
         if not data.get(key, "").strip():
             data[key] = "0"
     return data

@@ -275,12 +275,25 @@ class PaymentSummary(models.Model):
         default=0
     )
 
+    cheque = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
+    # How many customers paid each way (for the Super Admin's Payments page).
+    cash_count = models.PositiveIntegerField(default=0)
+    gpay_count = models.PositiveIntegerField(default=0)
+    card_count = models.PositiveIntegerField(default=0)
+    cheque_count = models.PositiveIntegerField(default=0)
+
     @property
     def total_payments(self):
         return (
             self.cash
             + self.gpay
             + self.card
+            + self.cheque
         )
 
     def __str__(self):

@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import ProtectedError, Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -321,17 +321,18 @@ RECEIVED_SOURCES = [
 ]
 RECEIVED_ORDERS = [("newest", "Newest first"), ("oldest", "Oldest first")]
 RECEIVED_PAGE_SIZE = 30
+# The ways customers pay: (PaymentSummary field, label, icon). The field + "_count" is the number of people.
+PAYMENT_METHODS = [
+    ("cash", "Cash", "fa-solid fa-money-bill-wave"),
+    ("cheque", "Cheque", "fa-solid fa-money-check"),
+    ("card", "Card", "fa-regular fa-credit-card"),
+    ("gpay", "GPay / UPI", "fa-brands fa-google-pay"),
+]
 
 
-@super_admin_required
-def received_reports(request):
-    """Every daily report that reached the Super Admin, in one list.
-
-    Every admin report (sent to the Super Admin or not), every staff report and the
-    Super Admin's own reports. Filter by who it came from, branch and a
-    report date range (From - To). The list is shown branch by branch, with each branch's totals.
-    "Received" is when it was sent (admins) or made (staff, Super Admin).
-    """
+def _received_filters(request):
+    """The Received Reports filters (From, Branch, From date, To date, Order) read from the GET,
+    and the daily reports they select. Shared by Received Reports and its Payments page."""
     source = request.GET.get("source", "")
     if source not in dict(RECEIVED_SOURCES):
         source = ""
@@ -364,6 +365,74 @@ def received_reports(request):
         rows = rows.filter(report_date__gte=date_from)
     if date_to:
         rows = rows.filter(report_date__lte=date_to)
+    return {
+        "source": source, "order": order, "branches": branches, "branch": branch, "raw_branch": raw_branch,
+        "date_from": date_from, "date_to": date_to, "rows": rows,
+    }
+
+
+@super_admin_required
+def received_payments(request):
+    """Payments page, opened from the Payments card on Received Reports, with the same filters.
+
+    For Cash, Cheque, Card and GPay: how many customers paid that way and how much came in,
+    in total and for each branch.
+    """
+    f = _received_filters(request)
+    rows = f["rows"]
+    sums = {}
+    for key, _label, _icon in PAYMENT_METHODS:
+        sums[key] = Sum(f"payments__{key}")
+        sums[f"{key}_count"] = Sum(f"payments__{key}_count")
+
+    def _methods(values):
+        methods = [
+            {"key": key, "label": label, "icon": icon,
+             "people": values[f"{key}_count"] or 0, "amount": values[key] or Decimal("0.00")}
+            for key, label, icon in PAYMENT_METHODS
+        ]
+        return methods, sum(m["people"] for m in methods), sum((m["amount"] for m in methods), Decimal("0.00"))
+
+    methods, people, amount = _methods(rows.aggregate(**sums))
+    by_branch = []
+    for b in f["branches"]:
+        branch_rows = rows.filter(branch=b)
+        if branch_rows.exists():
+            b_methods, b_people, b_amount = _methods(branch_rows.aggregate(**sums))
+            by_branch.append({"branch": b, "methods": b_methods, "people": b_people, "amount": b_amount,
+                              "reports": branch_rows.count()})
+
+    query = {k: v for k, v in (("source", f["source"]), ("branch", f["raw_branch"] if f["branch"] else ""),
+                               ("from", f["date_from"].isoformat() if f["date_from"] else ""),
+                               ("to", f["date_to"].isoformat() if f["date_to"] else "")) if v}
+    return render(request, "super_admin/received_payments.html", {
+        "methods": methods,
+        "people": people,
+        "amount": amount,
+        "by_branch": by_branch,
+        "report_count": rows.count(),
+        "sources": RECEIVED_SOURCES,
+        "branches": f["branches"],
+        "source": f["source"],
+        "selected_branch": f["branch"],
+        "date_from": f["date_from"],
+        "date_to": f["date_to"],
+        "query": urlencode(query),
+    })
+
+
+@super_admin_required
+def received_reports(request):
+    """Every daily report that reached the Super Admin, in one list.
+
+    Every admin report (sent to the Super Admin or not), every staff report and the
+    Super Admin's own reports. Filter by who it came from, branch and a
+    report date range (From - To). The list is shown branch by branch, with each branch's totals.
+    "Received" is when it was sent (admins) or made (staff, Super Admin).
+    """
+    f = _received_filters(request)
+    source, order, branches, branch, raw_branch = f["source"], f["order"], f["branches"], f["branch"], f["raw_branch"]
+    date_from, date_to, rows = f["date_from"], f["date_to"], f["rows"]
     rows = rows.select_related("branch", "staff", "super_admin_submission", "super_admin_submission__sent_by").annotate(
         received_at=Coalesce("super_admin_submission__sent_at", "created_at"),
     )

@@ -14,6 +14,7 @@ urlpatterns = [
     path("staff-control/", views.staff_control, name="super_staff_control"),
 
     path("received-reports/", views.received_reports, name="super_received_reports"),
+    path("received-reports/payments/", views.received_payments, name="super_received_payments"),
     path("received-reports/<int:submission_id>/review/", views.review_report, name="super_review_report"),
 
     # The Super Admin's own branch reports: pick a branch and a date, then fill the report

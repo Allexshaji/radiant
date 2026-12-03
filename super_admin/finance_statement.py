@@ -6,7 +6,7 @@ and a "Download as PDF" button gives the same statement as a PDF file.
 Where each part comes from:
 - Expenses: the expense items in that month's daily reports, added up by expense name.
 - Customer data: the walk-ins in those reports.
-- Revenue split up: the payments (Cash, GPay, Card) in those reports.
+- Revenue split up: the payments (Cash, GPay, Card, Cheque) in those reports.
 - Salary payable: Salary Management (monthly salary - leave deduction + allowance).
 - Fixed costs (Rent, Staff Accommodation...): added on this page, once a month.
 - Cash needed: total expense - total income.
@@ -78,9 +78,10 @@ def build_statement(year, month, branch=None):
             **{field: Sum(field) for _, field in CUSTOMER_FIELDS}
         )
         pay = PaymentSummary.objects.filter(report__in=branch_reports).aggregate(
-            cash=Sum("cash"), gpay=Sum("gpay"), card=Sum("card")
+            cash=Sum("cash"), gpay=Sum("gpay"), card=Sum("card"), cheque=Sum("cheque")
         )
-        split = [("Cash", pay["cash"] or ZERO), ("GPay", pay["gpay"] or ZERO), ("Card", pay["card"] or ZERO)]
+        split = [("Cash", pay["cash"] or ZERO), ("GPay", pay["gpay"] or ZERO), ("Card", pay["card"] or ZERO),
+                 ("Cheque", pay["cheque"] or ZERO)]
         sections.append({
             "branch": b,
             "report_count": branch_reports.count(),
