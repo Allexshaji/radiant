@@ -4,6 +4,7 @@ An admin works with their own branch's customers. The Super Admin sees every bra
 and can narrow any page to one branch with ?branch=<id>. Staff cannot open these pages.
 Only the Super Admin can change the package rate list.
 """
+from datetime import date
 from functools import wraps
 
 from django.contrib import messages
@@ -31,7 +32,32 @@ STATUS_FILTERS = [
     (CustomerPackage.RENEWAL_DUE, "Renewal Due"),
     (CustomerPackage.EXPIRED, "Expired"),
     (CustomerPackage.RENEWED, "Renewed"),
+    ("running", "Running (Active + Renewal Due)"),
 ]
+RUNNING = (CustomerPackage.ACTIVE, CustomerPackage.RENEWAL_DUE)
+
+
+def _date_range(request):
+    """?from= and ?to= (YYYY-MM-DD), both optional and both included. Reversed dates are swapped.
+
+    Used when Received Reports links here, so the list shows exactly the customers or packages
+    behind its count: customers added in the dates, or packages bought in the dates.
+    """
+    def _read(name):
+        try:
+            return date.fromisoformat(request.GET.get(name, "").strip())
+        except ValueError:
+            return None
+
+    start, end = _read("from"), _read("to")
+    if start and end and start > end:
+        start, end = end, start
+    return start, end
+
+
+def _range_context(start, end):
+    query = "&".join(f"{k}={v.isoformat()}" for k, v in (("from", start), ("to", end)) if v)
+    return {"date_from": start, "date_to": end, "date_query": query}
 
 
 def packages_required(view):
@@ -96,12 +122,20 @@ def package_list(request):
     if query:
         customers = customers.filter(Q(name__icontains=query) | Q(phone__icontains=query))
     rows = stats.packages_for(customers)
-    if status:
+    start, end = _date_range(request)  # packages bought in these dates
+    if start:
+        rows = [p for p in rows if p.purchase_date >= start]
+    if end:
+        rows = [p for p in rows if p.purchase_date <= end]
+    if status == "running":
+        rows = [p for p in rows if p.status in RUNNING]
+    elif status:
         rows = [p for p in rows if p.status == status]
     rows.sort(key=lambda p: (p.purchase_date, p.pk), reverse=True)
 
     return render(request, "packages/package_list.html", {
         **_common(request, branch),
+        **_range_context(start, end),
         "rows": rows,
         "query": query,
         "status": status,
@@ -373,6 +407,11 @@ def customer_list(request):
     query = request.GET.get("q", "").strip()
     if query:
         customers = customers.filter(Q(name__icontains=query) | Q(phone__icontains=query))
+    start, end = _date_range(request)  # customers added in these dates
+    if start:
+        customers = customers.filter(created_at__date__gte=start)
+    if end:
+        customers = customers.filter(created_at__date__lte=end)
 
     by_customer = {}
     for p in stats.packages_for(customers):
@@ -391,7 +430,9 @@ def customer_list(request):
             "balance": sum((p.balance for p in packages), 0),
         })
 
-    return render(request, "packages/customer_list.html", {**_common(request, branch), "rows": rows, "query": query})
+    return render(request, "packages/customer_list.html", {
+        **_common(request, branch), **_range_context(start, end), "rows": rows, "query": query,
+    })
 
 
 @packages_required

@@ -384,6 +384,13 @@ def received_reports(request):
         packages = packages.filter(purchase_date__lte=date_to)
     money["new_customers"] = customers.count()
     money["active_packages"] = packages.count()
+    # The two cards link to the Customers and All Packages pages with the same branch and dates,
+    # so clicking shows exactly the people behind the count.
+    package_query = urlencode({k: v for k, v in (
+        ("branch", branch.pk if branch else ""),
+        ("from", date_from.isoformat() if date_from else ""),
+        ("to", date_to.isoformat() if date_to else ""),
+    ) if v})
 
     # Totals for each branch, shown on top of that branch's list.
     branch_totals = {
@@ -413,6 +420,7 @@ def received_reports(request):
         "date_from": date_from,
         "date_to": date_to,
         "groups": groups,
+        "package_query": package_query,
         "query": urlencode(query),
     })
 
