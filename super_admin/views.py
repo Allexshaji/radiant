@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from accounts.access import ADMIN_ROLES, ADMIN_SECTIONS, STAFF_FEATURES, is_super_admin, staff_feature_states
 from accounts.models import Branch, StaffFeatureSetting, User
 from admin_panel.models import ReportSubmission
+from packages.models import Customer, CustomerPackage
 from staff_panel.models import DailyReport
 from staff_panel.report_dates import chosen_report_date
 from admin_panel.periods import chosen_period, in_period
@@ -366,6 +367,24 @@ def received_reports(request):
         else rows.order_by("branch__name", "received_at", "id")
 
     money = _money_totals(rows)
+
+    # Massage packages, for the same dates and branch (the "From" filter does not apply to them):
+    # New customers = customers added in the dates. Active packages = packages bought in the dates
+    # that are still running today (not expired, not renewed), as on the Package Dashboard.
+    customers = Customer.objects.all()
+    packages = CustomerPackage.objects.filter(expiry_date__gte=timezone.localdate(), renewal__isnull=True)
+    if branch:
+        customers = customers.filter(branch=branch)
+        packages = packages.filter(customer__branch=branch)
+    if date_from:
+        customers = customers.filter(created_at__date__gte=date_from)
+        packages = packages.filter(purchase_date__gte=date_from)
+    if date_to:
+        customers = customers.filter(created_at__date__lte=date_to)
+        packages = packages.filter(purchase_date__lte=date_to)
+    money["new_customers"] = customers.count()
+    money["active_packages"] = packages.count()
+
     # Totals for each branch, shown on top of that branch's list.
     branch_totals = {
         b.pk: {"name": b.name, **_money_totals(rows.filter(branch=b))}
