@@ -1,20 +1,25 @@
-"""Attendance Employees: every staff member and admin, and a monthly attendance sheet for each.
+"""Attendance Employees: a monthly attendance grid of every staff member and admin.
 
-The list shows everyone (staff and admins, active or not) with today's status.
-Opening one person shows a sheet for the chosen month and year, one row per day:
-- Checked in: green tick, with the first check-in time (and the last check-out time).
-- Leave: an approved leave on that day, marked Paid or Unpaid (as in Salary Management).
-- Not checked in: a past working day with no check-in and no leave, in red.
-- Sunday: the weekly off day (not counted as a missed day).
-- Days still to come, and days before the person joined, are left blank.
+One row per person, one column per day of the chosen month. Each cell is worked out like this:
+- Present (green tick): the person checked in that day. The first check-in time shows under the tick.
+- Leave: an approved leave covers that day, marked Paid (PL) or Unpaid (UL), as in Salary Management.
+- Absent (red cross): a past working day with no check-in and no leave.
+- Sunday: the weekly off day, not counted as absent.
+- Days still to come, and days before the person joined, stay empty.
+The Super Admin can click any cell and set it to Present, Absent, Paid leave or Unpaid leave.
+That correction (AttendanceOverride) wins over the automatic value and shows "edited".
+"Automatic" removes the correction again. Opening a name shows that person's day-by-day sheet.
 """
 from datetime import date, timedelta
 
+from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.models import Branch, User
+from admin_panel.models import AttendanceOverride
 from admin_panel.payroll import is_paid_leave, month_range
 from admin_panel.periods import MONTH_NAMES
 from staff_panel.models import Attendance, LeaveApplication
@@ -23,24 +28,33 @@ from .views import super_admin_required
 
 ROLE_FILTERS = [("", "Everyone"), ("staff", "Staff"), ("admin", "Admins")]
 
-# What each kind of day looks like: (label, row colour, badge colour).
 CHECKED_IN, LEAVE_PAID, LEAVE_UNPAID, MISSED, SUNDAY, UPCOMING, NOT_JOINED = (
     "checked_in", "leave_paid", "leave_unpaid", "missed", "sunday", "upcoming", "not_joined",
 )
+# An override's status -> the kind of day it shows.
+OVERRIDE_KINDS = {
+    AttendanceOverride.PRESENT: CHECKED_IN,
+    AttendanceOverride.ABSENT: MISSED,
+    AttendanceOverride.LEAVE_PAID: LEAVE_PAID,
+    AttendanceOverride.LEAVE_UNPAID: LEAVE_UNPAID,
+}
 
 
 def _employees():
     return User.objects.filter(role__in=[User.STAFF, User.ADMIN]).select_related("branch")
 
 
-def _local_time(moment):
-    return timezone.localtime(moment) if moment else None
+def _month(params, today):
+    raw_year, raw_month = str(params.get("year", "")), str(params.get("month", ""))
+    year = int(raw_year) if raw_year.isdigit() and 2000 <= int(raw_year) <= today.year + 1 else today.year
+    month = int(raw_month) if raw_month.isdigit() and 1 <= int(raw_month) <= 12 else today.month
+    return year, month
 
 
-def _day_records(person, first, last):
-    """{date: (first check-in, last check-out, half day?)} for the person's attendance in the dates."""
+def _day_records(people, first, last):
+    """{(person id, date): (first check-in, last check-out, half day?)} from check-ins in the dates."""
     records = {}
-    shifts = Attendance.objects.filter(staff=person, date__gte=first, date__lte=last).prefetch_related("activities")
+    shifts = Attendance.objects.filter(staff__in=people, date__gte=first, date__lte=last).prefetch_related("activities")
     for shift in shifts:
         ins = [a.timestamp for a in shift.activities.all() if a.activity_type == "check_in"]
         outs = [a.timestamp for a in shift.activities.all() if a.activity_type == "check_out"]
@@ -50,43 +64,99 @@ def _day_records(person, first, last):
             outs.append(shift.check_out)
         if not ins:
             continue
-        check_in, check_out, half = records.get(shift.date, (None, None, False))
-        first_in = min([t for t in [check_in, *ins] if t])
-        last_out = max([t for t in [check_out, *outs] if t], default=None)
-        records[shift.date] = (first_in, last_out, half or shift.status == Attendance.HALF_DAY)
+        key = (shift.staff_id, shift.date)
+        check_in, check_out, half = records.get(key, (None, None, False))
+        records[key] = (
+            min(t for t in [check_in, *ins] if t),
+            max([t for t in [check_out, *outs] if t], default=None),
+            half or shift.status == Attendance.HALF_DAY,
+        )
     return records
 
 
-def _day_leaves(person, first, last):
-    """{date: approved leave} for every day an approved leave covers in the dates."""
+def _day_leaves(people, first, last):
+    """{(person id, date): approved leave} for every day an approved leave covers in the dates."""
     days = {}
     leaves = LeaveApplication.objects.filter(
-        staff=person, status="approved", start_date__lte=last, end_date__gte=first,
+        staff__in=people, status="approved", start_date__lte=last, end_date__gte=first,
     ).select_related("leave_type")
     for leave in leaves:
         day = max(leave.start_date, first)
         while day <= min(leave.end_date, last):
+            key = (leave.staff_id, day)
             # Paid leave wins over unpaid on the same day, as in Salary Management.
-            if day not in days or is_paid_leave(leave.leave_type):
-                days[day] = leave
+            if key not in days or is_paid_leave(leave.leave_type):
+                days[key] = leave
             day += timedelta(days=1)
     return days
 
 
-def today_status(person, today):
-    """(label, kind) for the list page."""
-    if _day_records(person, today, today):
-        return "Checked in", CHECKED_IN
-    leave = _day_leaves(person, today, today).get(today)
-    if leave:
-        return "On leave", LEAVE_PAID if is_paid_leave(leave.leave_type) else LEAVE_UNPAID
-    if today.weekday() == 6:
-        return "Sunday", SUNDAY
-    return "Not checked in", MISSED
+def month_cells(people, first, last, today):
+    """{person id: [one cell per day]} for these people and dates. Used by the grid and the sheet."""
+    people = list(people)
+    records = _day_records(people, first, last)
+    leaves = _day_leaves(people, first, last)
+    overrides = {
+        (o.staff_id, o.date): o
+        for o in AttendanceOverride.objects.filter(staff__in=people, date__gte=first, date__lte=last)
+    }
+    result = {}
+    for person in people:
+        joined = timezone.localtime(person.date_joined).date() if person.date_joined else None
+        cells = []
+        day = first
+        while day <= last:
+            key = (person.pk, day)
+            record, leave, override = records.get(key), leaves.get(key), overrides.get(key)
+            cell = {"date": day, "check_in": None, "check_out": None, "half_day": False,
+                    "leave": leave, "override": override, "note": ""}
+            # The automatic value first...
+            if record:
+                cell.update(auto=CHECKED_IN, check_in=timezone.localtime(record[0]),
+                            check_out=timezone.localtime(record[1]) if record[1] else None, half_day=record[2])
+                if leave:
+                    cell["note"] = f"Also on leave: {leave.leave_type.name}"
+            elif leave:
+                cell["auto"] = LEAVE_PAID if is_paid_leave(leave.leave_type) else LEAVE_UNPAID
+            elif day > today:
+                cell["auto"] = UPCOMING
+            elif joined and day < joined:
+                cell["auto"] = NOT_JOINED
+            elif day.weekday() == 6:
+                cell["auto"] = SUNDAY
+            else:
+                cell["auto"] = MISSED
+            # ...then the Super Admin's correction, if any.
+            cell["kind"] = OVERRIDE_KINDS[override.status] if override else cell["auto"]
+            cells.append(cell)
+            day += timedelta(days=1)
+        result[person.pk] = cells
+    return result
+
+
+def _summary(cells):
+    return {
+        "checked_in": sum(1 for c in cells if c["kind"] == CHECKED_IN),
+        "leave_paid": sum(1 for c in cells if c["kind"] == LEAVE_PAID),
+        "leave_unpaid": sum(1 for c in cells if c["kind"] == LEAVE_UNPAID),
+        "missed": sum(1 for c in cells if c["kind"] == MISSED),
+    }
+
+
+def _choices(today, earliest_year):
+    return {
+        "year_choices": list(range(today.year, min(earliest_year, today.year) - 1, -1)),
+        "month_choices": list(enumerate(MONTH_NAMES, start=1)),
+        "override_choices": AttendanceOverride.STATUS_CHOICES,
+    }
 
 
 @super_admin_required
 def employee_list(request):
+    """The monthly grid."""
+    today = timezone.localdate()
+    year, month = _month(request.GET, today)
+    first, last = month_range(date(year, month, 1))
     role = request.GET.get("role", "")
     if role not in dict(ROLE_FILTERS):
         role = ""
@@ -104,76 +174,77 @@ def employee_list(request):
             Q(full_name__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query)
             | Q(username__icontains=query) | Q(email__icontains=query)
         )
-    today = timezone.localdate()
-    rows = []
-    for person in people.order_by("role", "branch__name", "full_name", "username"):
-        label, kind = today_status(person, today)
-        rows.append({"person": person, "status": label, "kind": kind})
+    people = list(people.order_by("full_name", "username"))
+    cells = month_cells(people, first, last, today)
+    rows = [{"person": p, "cells": cells[p.pk], "summary": _summary(cells[p.pk])} for p in people]
+
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    earliest = min((p.date_joined.year for p in people if p.date_joined), default=today.year)
     return render(request, "super_admin/attendance_employees.html", {
         "rows": rows,
+        "days": days,
+        "today": today,
+        "working_days": sum(1 for d in days if d.weekday() != 6),
+        "year": year,
+        "month": month,
+        "month_name": MONTH_NAMES[month - 1],
         "role": role,
         "role_filters": ROLE_FILTERS,
         "branches": Branch.objects.order_by("name"),
         "selected_branch": branch,
         "query": query,
-        "counts": {
-            "people": len(rows),
-            "checked_in": sum(1 for r in rows if r["kind"] == CHECKED_IN),
-            "leave": sum(1 for r in rows if r["kind"] in (LEAVE_PAID, LEAVE_UNPAID)),
-            "missed": sum(1 for r in rows if r["kind"] == MISSED),
-        },
+        **_choices(today, earliest),
     })
 
 
 @super_admin_required
 def employee_sheet(request, user_id):
+    """One person's month, day by day, with check-in and check-out times."""
     person = get_object_or_404(_employees(), pk=user_id)
     today = timezone.localdate()
-    raw_year, raw_month = str(request.GET.get("year", "")), str(request.GET.get("month", ""))
-    year = int(raw_year) if raw_year.isdigit() and 2000 <= int(raw_year) <= today.year + 1 else today.year
-    month = int(raw_month) if raw_month.isdigit() and 1 <= int(raw_month) <= 12 else today.month
+    year, month = _month(request.GET, today)
     first, last = month_range(date(year, month, 1))
-
-    records = _day_records(person, first, last)
-    leaves = _day_leaves(person, first, last)
-    joined = timezone.localtime(person.date_joined).date() if person.date_joined else None
-
-    days = []
-    for offset in range((last - first).days + 1):
-        day = first + timedelta(days=offset)
-        record = records.get(day)
-        leave = leaves.get(day)
-        row = {"date": day, "check_in": None, "check_out": None, "half_day": False, "leave": leave, "note": ""}
-        if record:
-            row.update(kind=CHECKED_IN, check_in=_local_time(record[0]), check_out=_local_time(record[1]),
-                       half_day=record[2])
-            if leave:
-                row["note"] = f"Also on leave: {leave.leave_type.name}"
-        elif leave:
-            row["kind"] = LEAVE_PAID if is_paid_leave(leave.leave_type) else LEAVE_UNPAID
-        elif day > today:
-            row["kind"] = UPCOMING
-        elif joined and day < joined:
-            row["kind"] = NOT_JOINED
-        elif day.weekday() == 6:
-            row["kind"] = SUNDAY
-        else:
-            row["kind"] = MISSED
-        days.append(row)
-
-    first_year = min(joined.year if joined else today.year, today.year)
+    cells = month_cells([person], first, last, today)[person.pk]
+    joined_year = person.date_joined.year if person.date_joined else today.year
     return render(request, "super_admin/attendance_sheet.html", {
         "person": person,
-        "days": days,
+        "days": cells,
         "year": year,
         "month": month,
         "month_name": MONTH_NAMES[month - 1],
-        "year_choices": list(range(today.year, first_year - 1, -1)),
-        "month_choices": list(enumerate(MONTH_NAMES, start=1)),
-        "summary": {
-            "checked_in": sum(1 for d in days if d["kind"] == CHECKED_IN),
-            "leave_paid": sum(1 for d in days if d["kind"] == LEAVE_PAID),
-            "leave_unpaid": sum(1 for d in days if d["kind"] == LEAVE_UNPAID),
-            "missed": sum(1 for d in days if d["kind"] == MISSED),
-        },
+        "summary": _summary(cells),
+        **_choices(today, joined_year),
     })
+
+
+@super_admin_required
+@require_POST
+def set_override(request):
+    """Save, change or remove the Super Admin's correction for one person's day."""
+    back = request.POST.get("next", "")
+    if not (back.startswith("/") and not back.startswith("//")):
+        back = "/super/attendance/"
+    raw_staff = str(request.POST.get("staff", ""))
+    person = _employees().filter(pk=int(raw_staff)).first() if raw_staff.isdigit() else None
+    try:
+        day = date.fromisoformat(request.POST.get("date", ""))
+    except ValueError:
+        day = None
+    if person is None or day is None:
+        messages.error(request, "Could not find that person or day.")
+        return redirect(back)
+
+    status = request.POST.get("status", "")
+    name = person.full_name or person.get_full_name() or person.username
+    if status == "auto":
+        AttendanceOverride.objects.filter(staff=person, date=day).delete()
+        messages.success(request, f"{name}, {day:%d %b %Y}: back to automatic.")
+    elif status in dict(AttendanceOverride.STATUS_CHOICES):
+        AttendanceOverride.objects.update_or_create(
+            staff=person, date=day,
+            defaults={"status": status, "note": request.POST.get("note", "").strip()[:255], "changed_by": request.user},
+        )
+        messages.success(request, f"{name}, {day:%d %b %Y}: set to {dict(AttendanceOverride.STATUS_CHOICES)[status]}.")
+    else:
+        messages.error(request, "Choose what to mark the day as.")
+    return redirect(back)

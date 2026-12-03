@@ -1,73 +1,96 @@
 {% extends "super_admin/base.html" %}
 
 {% block title %}Attendance Employees{% endblock %}
-{% block heading %}Attendance Employees{% endblock %}
-{% block subheading %}Every staff member and admin. Press View to open their monthly attendance sheet.{% endblock %}
+{% block heading %}Attendance — {{ month_name }} {{ year }}{% endblock %}
+{% block subheading %}<span class="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs mr-2">{{ working_days }} Working Days</span>Click any day to change it. Approved leave is marked by itself. Past working days without a check-in show a red cross.{% endblock %}
 
 {% block content %}
-    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+    <!-- Month, year and who to show -->
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
         <div>
-            <label for="q" class="block text-xs font-semibold text-gray-600 mb-1.5">Search</label>
-            <input id="q" name="q" value="{{ query }}" placeholder="Name, username or email" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm">
+            <label for="month" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
+            <select id="month" name="month" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                {% for number, name in month_choices %}<option value="{{ number }}" {% if number == month %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="year" class="block text-xs font-semibold text-gray-600 mb-1.5">Year</label>
+            <select id="year" name="year" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+                {% for y in year_choices %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
+            </select>
         </div>
         <div>
             <label for="role" class="block text-xs font-semibold text-gray-600 mb-1.5">Role</label>
-            <select id="role" name="role" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+            <select id="role" name="role" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                 {% for value, label in role_filters %}<option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>{% endfor %}
             </select>
         </div>
         <div>
             <label for="branch" class="block text-xs font-semibold text-gray-600 mb-1.5">Branch</label>
-            <select id="branch" name="branch" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
+            <select id="branch" name="branch" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                 <option value="">All branches</option>
                 {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
             </select>
         </div>
+        <div>
+            <label for="q" class="block text-xs font-semibold text-gray-600 mb-1.5">Search</label>
+            <input id="q" name="q" value="{{ query }}" placeholder="Name or email" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm">
+        </div>
         <div class="flex gap-2">
             <button type="submit" class="flex-1 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg">Show</button>
-            {% if query or role or selected_branch %}<a href="{% url 'super_attendance_employees' %}" class="px-4 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
+            {% if query or role or selected_branch %}<a href="{% url 'super_attendance_employees' %}?year={{ year }}&amp;month={{ month }}" class="px-3 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
         </div>
     </form>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">People</p><p class="text-xl font-bold text-gray-900 mt-1">{{ counts.people }}</p></div>
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Checked in today</p><p class="text-xl font-bold text-emerald-700 mt-1">{{ counts.checked_in }}</p></div>
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">On leave today</p><p class="text-xl font-bold text-amber-700 mt-1">{{ counts.leave }}</p></div>
-        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"><p class="text-xs text-gray-500 font-semibold">Not checked in today</p><p class="text-xl font-bold text-rose-700 mt-1">{{ counts.missed }}</p></div>
+    <!-- Legend -->
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 mb-4 text-sm text-gray-700">
+        <span class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px]"><i class="fa-solid fa-check"></i></span>Present</span>
+        <span class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-[10px]"><i class="fa-solid fa-xmark"></i></span>Absent</span>
+        <span class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[9px] font-bold">PL</span>Paid leave</span>
+        <span class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-orange-200 text-orange-900 flex items-center justify-center text-[9px] font-bold">UL</span>Unpaid leave</span>
+        <span class="flex items-center gap-2"><span class="w-6 h-6 rounded-md bg-gray-100 border border-gray-200"></span>Sunday</span>
+        <span class="flex items-center gap-2"><span class="px-1.5 rounded border border-gray-300 bg-gray-50 text-[11px] font-semibold text-gray-600">edited</span>Changed by Super Admin</span>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <!-- The grid: one row per person, one column per day -->
+    <div class="bg-white rounded-xl shadow-sm border border-emerald-100 overflow-hidden">
         {% if rows %}
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead class="bg-gray-50/50 border-b border-gray-100">
-                    <tr>
-                        <th class="px-5 py-3 font-semibold text-gray-600">Name</th>
-                        <th class="px-5 py-3 font-semibold text-gray-600">Role</th>
-                        <th class="px-5 py-3 font-semibold text-gray-600">Branch</th>
-                        <th class="px-5 py-3 font-semibold text-gray-600">Joined</th>
-                        <th class="px-5 py-3 font-semibold text-gray-600">Today</th>
-                        <th class="px-5 py-3"></th>
+            <table class="text-sm border-collapse">
+                <thead>
+                    <tr class="bg-emerald-50/70 border-b-2 border-emerald-100">
+                        <th class="sticky left-0 z-10 bg-emerald-50 px-5 py-3 text-left text-xs font-bold tracking-wider text-emerald-900 uppercase min-w-[220px] border-r border-emerald-100">Employee name</th>
+                        {% for d in days %}
+                        <th class="px-1 py-2 text-center min-w-[52px] border-r border-emerald-100/70 {% if d.weekday == 6 %}text-gray-400{% else %}text-gray-800{% endif %} {% if d == today %}bg-emerald-100{% endif %}">
+                            <div class="text-base font-bold">{{ d.day }}</div>
+                            <div class="text-[10px] font-semibold tracking-wider uppercase">{{ d|date:"D" }}</div>
+                        </th>
+                        {% endfor %}
+                        <th class="px-3 py-2 text-center text-xs font-bold text-emerald-900 uppercase min-w-[110px]">Month</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-50">
+                <tbody>
                     {% for row in rows %}{% with p=row.person %}
-                    <tr class="hover:bg-gray-50/50">
-                        <td class="px-5 py-3">
-                            <div class="font-bold text-gray-900">{{ p.full_name|default:p.get_full_name|default:p.username }}</div>
-                            <div class="text-xs text-gray-500">{{ p.email }}{% if not p.is_active %} · <span class="text-rose-600 font-semibold">Inactive</span>{% elif p.role == 'STAFF' and not p.is_approved %} · <span class="text-amber-700 font-semibold">Not approved</span>{% endif %}</div>
+                    <tr class="border-b border-gray-100 {% cycle '' 'bg-gray-50/40' %}">
+                        <td class="sticky left-0 z-10 bg-white px-5 py-2 border-r border-gray-100">
+                            <a href="{% url 'super_attendance_sheet' p.pk %}?year={{ year }}&amp;month={{ month }}" class="flex items-center gap-3 group">
+                                <span class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center text-xs font-bold uppercase shrink-0">{{ p.full_name|default:p.username|slice:":2" }}</span>
+                                <span>
+                                    <span class="block font-semibold text-gray-900 group-hover:underline">{{ p.full_name|default:p.get_full_name|default:p.username }}</span>
+                                    <span class="block text-[11px] text-gray-500">{% if p.role == 'ADMIN' %}Admin{% else %}Staff{% endif %}{% if p.branch %} · {{ p.branch.name }}{% endif %}{% if not p.is_active %} · <span class="text-rose-600">Inactive</span>{% endif %}</span>
+                                </span>
+                            </a>
                         </td>
-                        <td class="px-5 py-3"><span class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide {% if p.role == 'ADMIN' %}bg-indigo-50 text-indigo-700{% else %}bg-emerald-50 text-emerald-700{% endif %}">{% if p.role == 'ADMIN' %}Admin{% else %}Staff{% endif %}</span></td>
-                        <td class="px-5 py-3 text-gray-700">{{ p.branch.name|default:"-" }}</td>
-                        <td class="px-5 py-3 text-gray-600 whitespace-nowrap">{{ p.date_joined|date:"d M Y" }}</td>
-                        <td class="px-5 py-3">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold
-                                {% if row.kind == 'checked_in' %}bg-emerald-100 text-emerald-800{% elif row.kind == 'leave_paid' or row.kind == 'leave_unpaid' %}bg-amber-100 text-amber-800{% elif row.kind == 'missed' %}bg-rose-100 text-rose-800{% else %}bg-gray-100 text-gray-700{% endif %}">
-                                {% if row.kind == 'checked_in' %}<i class="fa-solid fa-check mr-1"></i>{% endif %}{{ row.status }}
-                            </span>
+                        {% for c in row.cells %}
+                        <td class="p-0.5 text-center align-middle border-r border-gray-100 {% if c.date == today %}bg-emerald-50/60{% endif %}">
+                            {% include "super_admin/_attendance_cell.html" %}
                         </td>
-                        <td class="px-5 py-3 text-right">
-                            <a href="{% url 'super_attendance_sheet' p.pk %}" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F0F3F1] text-gray-900 hover:bg-[#E3EAE6]"><i class="fa-solid fa-eye mr-1"></i>View</a>
+                        {% endfor %}
+                        <td class="px-3 py-2 text-[11px] leading-5 whitespace-nowrap">
+                            <span class="text-emerald-700 font-semibold">P {{ row.summary.checked_in }}</span> ·
+                            <span class="text-rose-600 font-semibold">A {{ row.summary.missed }}</span><br>
+                            <span class="text-amber-800 font-semibold">PL {{ row.summary.leave_paid }}</span> ·
+                            <span class="text-orange-800 font-semibold">UL {{ row.summary.leave_unpaid }}</span>
                         </td>
                     </tr>
                     {% endwith %}{% endfor %}
@@ -78,4 +101,7 @@
             <p class="px-6 py-10 text-center text-sm text-gray-500">No staff or admins for this choice.</p>
         {% endif %}
     </div>
+    <p class="text-xs text-gray-400 mt-3">Click a name to see that person's day-by-day sheet with check-in and check-out times. Hover a day to see its times.</p>
+
+    {% include "super_admin/_attendance_edit.html" %}
 {% endblock %}

@@ -1,0 +1,6 @@
+{# The data a .att-cell button passes to the change popup. Needs: c (cell), p (person). #}
+data-staff="{{ p.pk }}" data-name="{{ p.full_name|default:p.get_full_name|default:p.username }}"
+        data-date="{{ c.date|date:'Y-m-d' }}" data-day="{{ c.date|date:'D, d M Y' }}"
+        data-status="{% if c.override %}{{ c.override.status }}{% else %}auto{% endif %}"
+        data-note="{{ c.override.note|default:'' }}"
+        data-auto="{% if c.auto == 'checked_in' %}Present{% if c.check_in %} (checked in {{ c.check_in|date:'h:i A' }}){% endif %}{% elif c.auto == 'leave_paid' %}Paid leave ({{ c.leave.leave_type.name }}){% elif c.auto == 'leave_unpaid' %}Unpaid leave ({{ c.leave.leave_type.name }}){% elif c.auto == 'missed' %}Absent (no check-in){% elif c.auto == 'sunday' %}Sunday{% elif c.auto == 'not_joined' %}Before joining{% else %}Day still to come{% endif %}"

@@ -34,6 +34,7 @@ urlpatterns = [
     # Attendance Employees: every staff member and admin, and a monthly sheet for each (see attendance_sheet.py)
     path("attendance/", attendance_sheet.employee_list, name="super_attendance_employees"),
     path("attendance/<int:user_id>/", attendance_sheet.employee_sheet, name="super_attendance_sheet"),
+    path("attendance/override/", attendance_sheet.set_override, name="super_attendance_override"),
 
     # Admin work: an admin's attendance, leave and salary (see super_admin/admin_work.py)
     path("admin-attendance/", admin_work.admin_attendance, name="super_admin_attendance"),

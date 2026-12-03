@@ -198,3 +198,37 @@ class MonthlyCost(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.month:%B %Y}"
+
+
+class AttendanceOverride(models.Model):
+    """The Super Admin's correction of one person's day on the attendance sheet ("edited" on the sheet).
+
+    It replaces what the sheet would work out from check-ins and approved leave for that day.
+    Deleting it puts the day back to automatic.
+    """
+    PRESENT = "present"
+    ABSENT = "absent"
+    LEAVE_PAID = "leave_paid"
+    LEAVE_UNPAID = "leave_unpaid"
+    STATUS_CHOICES = [
+        (PRESENT, "Present"),
+        (ABSENT, "Absent"),
+        (LEAVE_PAID, "Paid leave"),
+        (LEAVE_UNPAID, "Unpaid leave"),
+    ]
+
+    staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='attendance_overrides')
+    date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES)
+    note = models.CharField(max_length=255, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('staff', 'date')
+        ordering = ['date']
+
+    def __str__(self):
+        return f"{self.staff} - {self.date} - {self.get_status_display()}"

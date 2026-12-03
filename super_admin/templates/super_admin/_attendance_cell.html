@@ -1,0 +1,20 @@
+{# One day on the attendance grid. Needs: c (cell), p (person). #}
+<button type="button" class="att-cell w-full h-full flex flex-col items-center justify-center gap-0.5 py-2 hover:bg-gray-100/70 rounded"
+        {% include "super_admin/_attendance_cell_data.html" %}
+        title="{{ c.date|date:'d M' }}{% if c.check_in %} · in {{ c.check_in|date:'h:i A' }}{% endif %}{% if c.check_out %} · out {{ c.check_out|date:'h:i A' }}{% endif %}{% if c.leave %} · {{ c.leave.leave_type.name }}{% endif %}{% if c.override.note %} · {{ c.override.note }}{% endif %}">
+    {% if c.kind == 'checked_in' %}
+        <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs"><i class="fa-solid fa-check"></i></span>
+        {% if c.check_in and not c.override %}<span class="text-[9px] text-gray-500 leading-none">{{ c.check_in|date:"h:i" }}</span>{% endif %}
+    {% elif c.kind == 'missed' %}
+        <span class="w-7 h-7 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></span>
+    {% elif c.kind == 'leave_paid' %}
+        <span class="w-7 h-7 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[10px] font-bold">PL</span>
+    {% elif c.kind == 'leave_unpaid' %}
+        <span class="w-7 h-7 rounded-full bg-orange-200 text-orange-900 flex items-center justify-center text-[10px] font-bold">UL</span>
+    {% elif c.kind == 'sunday' %}
+        <span class="w-7 h-7 rounded-md bg-gray-100 border border-gray-200"></span>
+    {% else %}
+        <span class="w-7 h-7"></span>
+    {% endif %}
+    {% if c.override %}<span class="px-1 rounded border border-gray-300 bg-gray-50 text-[9px] font-semibold text-gray-600 leading-tight">edited</span>{% endif %}
+</button>
