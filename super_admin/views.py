@@ -309,8 +309,8 @@ def staff_control(request):
 
 RECEIVED_SOURCES = [
     ("", "All"),
-    ("admin", "Sent by admins"),
-    ("staff", "Sent by staff"),
+    ("admin", "Admin reports"),
+    ("staff", "Staff reports"),
     ("super", "Created by Super Admin"),
 ]
 RECEIVED_ORDERS = [("newest", "Newest first"), ("oldest", "Oldest first")]
@@ -321,8 +321,8 @@ RECEIVED_PAGE_SIZE = 30
 def received_reports(request):
     """Every daily report that reached the Super Admin, in one list.
 
-    Admin reports count once the admin sends them. Staff reports count when staff submit them.
-    The Super Admin's own reports count when made. Filter by who it came from, branch and a
+    Every admin report (sent to the Super Admin or not), every staff report and the
+    Super Admin's own reports. Filter by who it came from, branch and a
     report date range (From - To). The list is shown branch by branch, with each branch's totals.
     "Received" is when it was sent (admins) or made (staff, Super Admin).
     """
@@ -347,12 +347,11 @@ def received_reports(request):
     if date_from and date_to and date_from > date_to:
         date_from, date_to = date_to, date_from
 
-    sent_by_admin = Q(staff__role=User.ADMIN, super_admin_submission__isnull=False)
-    from_staff = Q(staff__role=User.STAFF)
-    by_super = Q(staff__role=User.SUPER_ADMIN)
-    rows = DailyReport.objects.filter(
-        {"admin": sent_by_admin, "staff": from_staff, "super": by_super}.get(source, sent_by_admin | from_staff | by_super)
-    )
+    # Every report is listed: all admin reports (sent or not), all staff reports, and the Super Admin's own.
+    by_role = {"admin": User.ADMIN, "staff": User.STAFF, "super": User.SUPER_ADMIN}
+    rows = DailyReport.objects.all()
+    if source:
+        rows = rows.filter(staff__role=by_role[source])
     if branch:
         rows = rows.filter(branch=branch)
     if date_from:
