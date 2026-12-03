@@ -322,8 +322,9 @@ def received_reports(request):
     """Every daily report that reached the Super Admin, in one list.
 
     Admin reports count once the admin sends them. Staff reports count when staff submit them.
-    The Super Admin's own reports count when made. Filter by who it came from, branch and
-    report date; "Received" is when it was sent (admins) or made (staff, Super Admin).
+    The Super Admin's own reports count when made. Filter by who it came from, branch and a
+    report date range (From - To). The list is shown branch by branch, with each branch's totals.
+    "Received" is when it was sent (admins) or made (staff, Super Admin).
     """
     source = request.GET.get("source", "")
     if source not in dict(RECEIVED_SOURCES):
@@ -334,25 +335,17 @@ def received_reports(request):
     branches = Branch.objects.order_by("name")
     raw_branch = request.GET.get("branch", "")
     branch = branches.filter(pk=int(raw_branch)).first() if raw_branch.isdigit() else None
-    # Report date in three parts, each optional ("None"): a year alone shows the whole year,
-    # year + month the whole month, year + month + day that one day. A month needs a year,
-    # and a day needs a month; a part without the one before it is ignored.
-    today = timezone.localdate()
-    first = DailyReport.objects.order_by("report_date").values_list("report_date", flat=True).first()
-    year_choices = list(range(today.year, (min(first.year, today.year) if first else today.year) - 1, -1))
-
-    def _part(name, low, high):
-        raw = request.GET.get(name, "")
-        return int(raw) if raw.isdigit() and low <= int(raw) <= high else None
-
-    year = _part("year", 2000, today.year + 1)
-    month = _part("month", 1, 12) if year else None
-    day = _part("day", 1, 31) if month else None
-    if day:
+    # Report date range: From date and To date (both optional, both included).
+    # From alone = that day onwards; To alone = up to that day. If From is after To they are swapped.
+    def _date(name):
         try:
-            date(year, month, day)
+            return date.fromisoformat(request.GET.get(name, "").strip())
         except ValueError:
-            day = None  # e.g. 31 February
+            return None
+
+    date_from, date_to = _date("from"), _date("to")
+    if date_from and date_to and date_from > date_to:
+        date_from, date_to = date_to, date_from
 
     sent_by_admin = Q(staff__role=User.ADMIN, super_admin_submission__isnull=False)
     from_staff = Q(staff__role=User.STAFF)
@@ -362,21 +355,33 @@ def received_reports(request):
     )
     if branch:
         rows = rows.filter(branch=branch)
-    if year:
-        rows = rows.filter(report_date__year=year)
-    if month:
-        rows = rows.filter(report_date__month=month)
-    if day:
-        rows = rows.filter(report_date__day=day)
+    if date_from:
+        rows = rows.filter(report_date__gte=date_from)
+    if date_to:
+        rows = rows.filter(report_date__lte=date_to)
     rows = rows.select_related("branch", "staff", "super_admin_submission", "super_admin_submission__sent_by").annotate(
         received_at=Coalesce("super_admin_submission__sent_at", "created_at"),
     )
-    rows = rows.order_by("-received_at", "-id") if order == "newest" else rows.order_by("received_at", "id")
+    # Branch-wise: the rows come branch by branch (A to Z), newest or oldest first inside each branch.
+    rows = rows.order_by("branch__name", "-received_at", "-id") if order == "newest" \
+        else rows.order_by("branch__name", "received_at", "id")
 
     money = _money_totals(rows)
+    # Totals for each branch, shown on top of that branch's list.
+    branch_totals = {
+        b.pk: {"name": b.name, **_money_totals(rows.filter(branch=b))}
+        for b in branches if rows.filter(branch=b).exists()
+    }
     page = Paginator(rows, RECEIVED_PAGE_SIZE).get_page(request.GET.get("page"))
+    # This page's reports, one group per branch: [{"branch", "totals", "reports"}].
+    groups = []
+    for report in page.object_list:
+        if not groups or groups[-1]["branch"].pk != report.branch_id:
+            groups.append({"branch": report.branch, "totals": branch_totals[report.branch_id], "reports": []})
+        groups[-1]["reports"].append(report)
     query = {k: v for k, v in (("source", source), ("branch", raw_branch if branch else ""),
-                               ("year", year or ""), ("month", month or ""), ("day", day or ""),
+                               ("from", date_from.isoformat() if date_from else ""),
+                               ("to", date_to.isoformat() if date_to else ""),
                                ("order", order if order != "newest" else "")) if v}
     return render(request, "super_admin/received_reports.html", {
         "page": page,
@@ -387,13 +392,9 @@ def received_reports(request):
         "source": source,
         "order": order,
         "selected_branch": branch,
-        "year": year,
-        "month": month,
-        "day": day,
-        "year_choices": year_choices,
-        "month_choices": list(enumerate(["January", "February", "March", "April", "May", "June", "July",
-                                         "August", "September", "October", "November", "December"], start=1)),
-        "day_choices": range(1, 32),
+        "date_from": date_from,
+        "date_to": date_to,
+        "groups": groups,
         "query": urlencode(query),
     })
 

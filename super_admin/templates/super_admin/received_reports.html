@@ -2,11 +2,11 @@
 
 {% block title %}Received Reports{% endblock %}
 {% block heading %}Received Reports{% endblock %}
-{% block subheading %}Every daily report: sent by admins, submitted by staff, or created by you. Filter, then press Show. For a date: Year alone shows the whole year, add Month for that month, add Day for that day.{% endblock %}
+{% block subheading %}Every daily report: sent by admins, submitted by staff, or created by you. Choose From date and To date, then press Show. The reports are shown branch by branch.{% endblock %}
 
 {% block content %}
     <!-- Filters: who it came from, branch, report date. All three work together. -->
-    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 items-end">
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
         <div>
             <label for="source" class="block text-xs font-semibold text-gray-600 mb-1.5">From</label>
             <select id="source" name="source" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
@@ -20,27 +20,14 @@
                 {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
             </select>
         </div>
-        <!-- Report date: Year alone = whole year, + Month = whole month, + Day = that day -->
+        <!-- Report date range: From date to To date, both days included -->
         <div>
-            <label for="year" class="block text-xs font-semibold text-gray-600 mb-1.5">Year</label>
-            <select id="year" name="year" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
-                <option value="">None</option>
-                {% for y in year_choices %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
-            </select>
+            <label for="from" class="block text-xs font-semibold text-gray-600 mb-1.5">From date</label>
+            <input type="date" id="from" name="from" value="{{ date_from|date:'Y-m-d' }}" class="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
         </div>
         <div>
-            <label for="month" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
-            <select id="month" name="month" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
-                <option value="">None</option>
-                {% for number, name in month_choices %}<option value="{{ number }}" {% if number == month %}selected{% endif %}>{{ name }}</option>{% endfor %}
-            </select>
-        </div>
-        <div>
-            <label for="day" class="block text-xs font-semibold text-gray-600 mb-1.5">Day</label>
-            <select id="day" name="day" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
-                <option value="">None</option>
-                {% for d in day_choices %}<option value="{{ d }}" {% if d == day %}selected{% endif %}>{{ d }}</option>{% endfor %}
-            </select>
+            <label for="to" class="block text-xs font-semibold text-gray-600 mb-1.5">To date</label>
+            <input type="date" id="to" name="to" value="{{ date_to|date:'Y-m-d' }}" class="w-full px-3.5 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white">
         </div>
         <div>
             <label for="order" class="block text-xs font-semibold text-gray-600 mb-1.5">Order</label>
@@ -82,7 +69,24 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-50">
-                {% for report in page.object_list %}
+                {% for group in groups %}
+                    <!-- Branch heading with that branch's totals for the chosen dates -->
+                    <tr class="bg-[#EEF3EF]">
+                        <td colspan="9" class="px-5 py-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-bold text-[#273B30]"><i class="fa-solid fa-code-branch mr-1.5"></i>{{ group.branch.name }}</span>
+                                <span class="text-xs font-semibold text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+                                    <span>{{ group.totals.reports }} report{{ group.totals.reports|pluralize }}</span>
+                                    <span>Walk-ins {{ group.totals.walkins }}</span>
+                                    <span>Revenue ₹{{ group.totals.revenue|floatformat:2 }}</span>
+                                    <span>Payments ₹{{ group.totals.payments|floatformat:2 }}</span>
+                                    <span class="text-[#D06B5D]">Expenses ₹{{ group.totals.expenses|floatformat:2 }}</span>
+                                    <span class="text-emerald-700">Net ₹{{ group.totals.net|floatformat:2 }}</span>
+                                </span>
+                            </div>
+                        </td>
+                    </tr>
+                {% for report in group.reports %}
                 {% with role=report.staff.role sub=report.super_admin_submission %}
                     <tr class="hover:bg-gray-50/50 align-top">
                         <td class="px-5 py-3">
@@ -135,6 +139,7 @@
                     </tr>
                     {% endif %}
                 {% endwith %}
+                {% endfor %}
                 {% endfor %}
                 </tbody>
             </table>
