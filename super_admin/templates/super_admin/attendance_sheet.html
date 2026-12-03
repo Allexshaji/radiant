@@ -1,12 +1,14 @@
-{% extends "super_admin/base.html" %}
+{% extends base_template %}
 
 {% block title %}Attendance - {{ person.full_name|default:person.username }}{% endblock %}
 {% block heading %}{{ person.full_name|default:person.get_full_name|default:person.username }}{% endblock %}
 {% block subheading %}{% if person.role == 'ADMIN' %}Admin{% else %}Staff{% endif %}{% if person.branch %} · {{ person.branch.name }}{% endif %} · Attendance sheet for {{ month_name }} {{ year }}{% endblock %}
+{% block page_title %}{{ person.full_name|default:person.get_full_name|default:person.username }}{% endblock %}
+{% block page_subtitle %}{% if person.role == 'ADMIN' %}Admin{% else %}Staff{% endif %}{% if person.branch %} · {{ person.branch.name }}{% endif %} · Attendance sheet for {{ month_name }} {{ year }}{% endblock %}
 
 {% block content %}
     <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
-        <a href="{% url 'super_attendance_employees' %}?year={{ year }}&amp;month={{ month }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900">
+        <a href="{% url grid_url %}?year={{ year }}&amp;month={{ month }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 hover:text-gray-900">
             <i class="fa-solid fa-arrow-left"></i> All employees
         </a>
         <!-- Month and year -->

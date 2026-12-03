@@ -52,6 +52,9 @@ ADMIN_URL_SECTIONS = {
 
     "all_staff_attendance": "attendance",
     "staff_attendance_history": "attendance",
+    "admin_attendance_sheet_grid": "attendance",
+    "admin_attendance_sheet_person": "attendance",
+    "admin_attendance_override": "attendance",
 
     "all_staff_reports_list": "reports",
     "all_staff_reports_view": "reports",

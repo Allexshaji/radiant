@@ -6,7 +6,8 @@ One row per person, one column per day of the chosen month. Each cell is worked 
 - Absent (red cross): a past working day with no check-in and no leave.
 - Sunday: the weekly off day, not counted as absent.
 - Days still to come, and days before the person joined, stay empty.
-The Super Admin can click any cell and set it to Present, Absent, Paid leave or Unpaid leave.
+The Super Admin (everyone) and each admin (only the staff of their own branch, no admins) can
+click any cell and set it to Present, Absent, Paid leave or Unpaid leave.
 That correction (AttendanceOverride) wins over the automatic value and shows "edited".
 "Automatic" removes the correction again. Opening a name shows that person's day-by-day sheet.
 """
@@ -15,6 +16,7 @@ from datetime import date, timedelta
 from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -151,20 +153,35 @@ def _choices(today, earliest_year):
     }
 
 
-@super_admin_required
-def employee_list(request):
-    """The monthly grid."""
+# URL names and base page for each side: the Super Admin (everyone) and an admin (own branch staff).
+SUPER_PAGES = {
+    "base_template": "super_admin/base.html",
+    "grid_url": "super_attendance_employees",
+    "sheet_url": "super_attendance_sheet",
+    "override_url": "super_attendance_override",
+    "show_scope_filters": True,
+}
+ADMIN_PAGES = {
+    "base_template": "admin_panel/admin_base.html",
+    "grid_url": "admin_attendance_sheet_grid",
+    "sheet_url": "admin_attendance_sheet_person",
+    "override_url": "admin_attendance_override",
+    "show_scope_filters": False,
+}
+
+
+def grid_page(request, people, pages):
+    """The monthly grid for these people. With show_scope_filters, Role and Branch filters too."""
     today = timezone.localdate()
     year, month = _month(request.GET, today)
     first, last = month_range(date(year, month, 1))
-    role = request.GET.get("role", "")
+    role = request.GET.get("role", "") if pages["show_scope_filters"] else ""
     if role not in dict(ROLE_FILTERS):
         role = ""
-    raw_branch = request.GET.get("branch", "")
+    raw_branch = request.GET.get("branch", "") if pages["show_scope_filters"] else ""
     branch = Branch.objects.filter(pk=int(raw_branch)).first() if raw_branch.isdigit() else None
     query = request.GET.get("q", "").strip()
 
-    people = _employees()
     if role:
         people = people.filter(role=User.STAFF if role == "staff" else User.ADMIN)
     if branch:
@@ -181,6 +198,7 @@ def employee_list(request):
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     earliest = min((p.date_joined.year for p in people if p.date_joined), default=today.year)
     return render(request, "super_admin/attendance_employees.html", {
+        **pages,
         "rows": rows,
         "days": days,
         "today": today,
@@ -197,16 +215,16 @@ def employee_list(request):
     })
 
 
-@super_admin_required
-def employee_sheet(request, user_id):
+def sheet_page(request, people, user_id, pages):
     """One person's month, day by day, with check-in and check-out times."""
-    person = get_object_or_404(_employees(), pk=user_id)
+    person = get_object_or_404(people, pk=user_id)
     today = timezone.localdate()
     year, month = _month(request.GET, today)
     first, last = month_range(date(year, month, 1))
     cells = month_cells([person], first, last, today)[person.pk]
     joined_year = person.date_joined.year if person.date_joined else today.year
     return render(request, "super_admin/attendance_sheet.html", {
+        **pages,
         "person": person,
         "days": cells,
         "year": year,
@@ -217,15 +235,13 @@ def employee_sheet(request, user_id):
     })
 
 
-@super_admin_required
-@require_POST
-def set_override(request):
-    """Save, change or remove the Super Admin's correction for one person's day."""
+def save_override(request, people, pages):
+    """Save, change or remove a correction for one person's day. Only people in `people` can be changed."""
     back = request.POST.get("next", "")
     if not (back.startswith("/") and not back.startswith("//")):
-        back = "/super/attendance/"
+        back = reverse(pages["grid_url"])
     raw_staff = str(request.POST.get("staff", ""))
-    person = _employees().filter(pk=int(raw_staff)).first() if raw_staff.isdigit() else None
+    person = people.filter(pk=int(raw_staff)).first() if raw_staff.isdigit() else None
     try:
         day = date.fromisoformat(request.POST.get("date", ""))
     except ValueError:
@@ -248,3 +264,21 @@ def set_override(request):
     else:
         messages.error(request, "Choose what to mark the day as.")
     return redirect(back)
+
+
+# --- The Super Admin: every staff member and admin --------------------------------------------
+
+@super_admin_required
+def employee_list(request):
+    return grid_page(request, _employees(), SUPER_PAGES)
+
+
+@super_admin_required
+def employee_sheet(request, user_id):
+    return sheet_page(request, _employees(), user_id, SUPER_PAGES)
+
+
+@super_admin_required
+@require_POST
+def set_override(request):
+    return save_override(request, _employees(), SUPER_PAGES)

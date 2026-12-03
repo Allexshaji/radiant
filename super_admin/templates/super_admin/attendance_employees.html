@@ -1,12 +1,14 @@
-{% extends "super_admin/base.html" %}
+{% extends base_template %}
 
 {% block title %}Attendance Employees{% endblock %}
 {% block heading %}Attendance — {{ month_name }} {{ year }}{% endblock %}
-{% block subheading %}<span class="inline-block px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs mr-2">{{ working_days }} Working Days</span>Click any day to change it. Approved leave is marked by itself. Past working days without a check-in show a red cross.{% endblock %}
+{% block subheading %}{% include "super_admin/_attendance_intro.html" %}{% endblock %}
+{% block page_title %}Attendance — {{ month_name }} {{ year }}{% endblock %}
+{% block page_subtitle %}{% include "super_admin/_attendance_intro.html" %}{% endblock %}
 
 {% block content %}
     <!-- Month, year and who to show -->
-    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
+    <form method="get" class="bg-white rounded-xl shadow-sm border border-gray-100 p-5 mb-5 grid grid-cols-2 sm:grid-cols-3 {% if show_scope_filters %}lg:grid-cols-6{% else %}lg:grid-cols-4{% endif %} gap-3 items-end">
         <div>
             <label for="month" class="block text-xs font-semibold text-gray-600 mb-1.5">Month</label>
             <select id="month" name="month" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
@@ -19,6 +21,7 @@
                 {% for y in year_choices %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}
             </select>
         </div>
+        {% if show_scope_filters %}
         <div>
             <label for="role" class="block text-xs font-semibold text-gray-600 mb-1.5">Role</label>
             <select id="role" name="role" onchange="this.form.submit()" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
@@ -32,13 +35,14 @@
                 {% for b in branches %}<option value="{{ b.pk }}" {% if selected_branch and b.pk == selected_branch.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
             </select>
         </div>
+        {% endif %}
         <div>
             <label for="q" class="block text-xs font-semibold text-gray-600 mb-1.5">Search</label>
             <input id="q" name="q" value="{{ query }}" placeholder="Name or email" class="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm">
         </div>
         <div class="flex gap-2">
             <button type="submit" class="flex-1 bg-[#273B30] hover:bg-[#1A2720] text-white text-sm font-semibold px-5 py-2.5 rounded-lg">Show</button>
-            {% if query or role or selected_branch %}<a href="{% url 'super_attendance_employees' %}?year={{ year }}&amp;month={{ month }}" class="px-3 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
+            {% if query or role or selected_branch %}<a href="{% url grid_url %}?year={{ year }}&amp;month={{ month }}" class="px-3 py-2.5 text-sm font-semibold text-gray-600 hover:underline">Clear</a>{% endif %}
         </div>
     </form>
 
@@ -73,7 +77,7 @@
                     {% for row in rows %}{% with p=row.person %}
                     <tr class="border-b border-gray-100 {% cycle '' 'bg-gray-50/40' %}">
                         <td class="sticky left-0 z-10 bg-white px-5 py-2 border-r border-gray-100">
-                            <a href="{% url 'super_attendance_sheet' p.pk %}?year={{ year }}&amp;month={{ month }}" class="flex items-center gap-3 group">
+                            <a href="{% url sheet_url p.pk %}?year={{ year }}&amp;month={{ month }}" class="flex items-center gap-3 group">
                                 <span class="w-9 h-9 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center text-xs font-bold uppercase shrink-0">{{ p.full_name|default:p.username|slice:":2" }}</span>
                                 <span>
                                     <span class="block font-semibold text-gray-900 group-hover:underline">{{ p.full_name|default:p.get_full_name|default:p.username }}</span>

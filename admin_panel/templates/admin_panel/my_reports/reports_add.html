@@ -32,16 +32,13 @@
                 </button>
 
                 <div>
-                    {% if can.reports and branches is None %}<a href="{% url 'admin_report_dashboard' %}" class="text-sm font-medium text-gray-500 hover:text-gray-900 mb-2 inline-flex items-center transition-colors">
-                        <i class="fa-solid fa-arrow-left mr-2"></i> Back to Dashboard
-                    </a>{% endif %}
-                    <h1 class="text-3xl font-bold text-gray-900 tracking-tight">My Reports</h1>
-                    <p class="text-sm text-gray-500 font-medium mt-2">{% if branches is not None %}Every report you created, newest first. Open one to see or edit it. New reports are made on Create Reports.{% else %}Create a report before entering report details.{% endif %}</p>
+                    <h1 class="text-3xl font-bold text-gray-900 tracking-tight">{% if show_create %}Create Report{% else %}My Reports{% endif %}</h1>
+                    <p class="text-sm text-gray-500 font-medium mt-2">{% if branches is not None %}Every report you created, newest first. Open one to see or edit it. New reports are made on Create Reports.{% elif show_create %}Choose the report date and create the report, then enter its details.{% else %}Every report you made, newest first. Choose From and To dates to see the reports between them.{% endif %}</p>
                 </div>
             </div>
 
-            <!-- Create Report Button Form (admins). The Super Admin creates reports on the Create Reports page. -->
-            {% if branches is None %}
+            <!-- Create Report Button Form (admins, on "Create Report"). The Super Admin creates reports on the Create Reports page. -->
+            {% if show_create %}
             <div class="flex items-center w-full md:w-auto">
                 <form method="POST" action="{% if branches is not None %}{% url 'super_report_create' %}{% else %}{% url 'admin_create_report' %}{% endif %}" class="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     {% csrf_token %}
@@ -72,7 +69,7 @@
             <!-- Existing Reports List -->
             <div class="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
                 <div class="px-6 py-5 border-b border-gray-100 flex flex-col md:flex-row md:justify-between md:items-center gap-3 bg-white">
-                    <h3 class="text-lg font-bold text-gray-900">My Reports <span class="text-sm font-medium text-gray-400">· newest first</span></h3>
+                    <h3 class="text-lg font-bold text-gray-900">My Reports <span class="text-sm font-medium text-gray-400">· {{ reports|length }} · newest first</span></h3>
                     <!-- Filter: branch (Super Admin) and report date -->
                     <form method="get" class="flex flex-wrap items-center gap-2 m-0">
                         {% if branches is not None %}
@@ -82,12 +79,16 @@
                             {% for branch in branches %}<option value="{{ branch.pk }}" {% if filter_branch and branch.pk == filter_branch.pk %}selected{% endif %}>{{ branch.name }}</option>{% endfor %}
                         </select>
                         {% endif %}
-                        <label for="filter-date" class="sr-only">Report date</label>
-                        <input id="filter-date" type="date" name="date" value="{{ filter_date|date:'Y-m-d' }}" style="width:auto"
+                        <label for="filter-from" class="text-xs font-semibold text-gray-600">From</label>
+                        <input id="filter-from" type="date" name="from" value="{{ filter_from|date:'Y-m-d' }}" style="width:auto"
+                               onclick="if (this.showPicker) { try { this.showPicker(); } catch (e) {} }"
+                               class="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white cursor-pointer">
+                        <label for="filter-to" class="text-xs font-semibold text-gray-600">To</label>
+                        <input id="filter-to" type="date" name="to" value="{{ filter_to|date:'Y-m-d' }}" style="width:auto"
                                onclick="if (this.showPicker) { try { this.showPicker(); } catch (e) {} }"
                                class="border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white cursor-pointer">
                         <button type="submit" class="bg-[#F0F3F1] hover:bg-[#E3EAE6] text-gray-900 text-sm font-semibold px-4 py-2 rounded-lg"><i class="fa-solid fa-magnifying-glass mr-1"></i>Search</button>
-                        {% if filter_branch or filter_date %}<a href="{% url 'admin_reports_add' %}" class="text-sm font-semibold text-gray-500 hover:underline">Clear</a>{% endif %}
+                        {% if filter_branch or filter_from or filter_to %}<a href="{{ request.path }}" class="text-sm font-semibold text-gray-500 hover:underline">Clear</a>{% endif %}
                     </form>
                 </div>
                 
@@ -171,13 +172,13 @@
                         <div class="w-20 h-20 rounded-full bg-gray-50 flex items-center justify-center mb-4">
                             <i class="fa-regular fa-folder-open text-3xl text-gray-300"></i>
                         </div>
-                        {% if filter_branch or filter_date %}
+                        {% if filter_branch or filter_from or filter_to %}
                         <h3 class="text-lg font-semibold text-gray-900">No report for this search</h3>
-                        <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">Try another branch or date, or press Clear.</p>
+                        <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">Try other dates{% if branches is not None %} or another branch{% endif %}, or press Clear.</p>
                         {% else %}
                         <h3 class="text-lg font-semibold text-gray-900">No reports created yet</h3>
                         <p class="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
-                            {% if branches is not None %}You haven't created any reports yet. Use <a href="{% url 'super_reports' %}" class="font-semibold text-[#273B30] hover:underline">Create Reports</a> to make one.{% else %}You don't have any reports. Click the "Create New Report" button above to get started.{% endif %}
+                            {% if branches is not None %}You haven't created any reports yet. Use <a href="{% url 'super_reports' %}" class="font-semibold text-[#273B30] hover:underline">Create Reports</a> to make one.{% elif show_create %}You don't have any reports. Click the "Create New Report" button above to get started.{% else %}You don't have any reports. Use <a href="{% url 'admin_reports_add' %}" class="font-semibold text-[#273B30] hover:underline">Create Report</a> to make one.{% endif %}
                         </p>
                         {% endif %}
                     </div>

@@ -111,32 +111,26 @@ def _is_sent(report):
 
 @my_reports_required
 def report_dashboard(request):
-    # The Super Admin goes straight to the list of every report they made (newest first).
+    """My Reports. The Super Admin: their list (on the add page). An admin: every report they made,
+    with the From / To date filter, and no create form (that is on "Create Report")."""
     if is_super_admin(request.user):
         return redirect("admin_reports_add")
-
-    today = timezone.localdate()
-
-    report = DailyReport.objects.filter(
-        staff=request.user,
-        branch=request.user.branch,
-        report_date=today,
-    ).order_by("-id").first()
-
-    return render(
-        request,
-        "admin_panel/my_reports/report_dashboard.html",
-        {"report": report},
-    )
+    return _reports_page(request, show_create=False)
 
 
 @my_reports_required
 def reports_add(request):
+    """Create Report for an admin: the create form above their reports. The Super Admin's My Reports."""
+    return _reports_page(request, show_create=not is_super_admin(request.user))
+
+
+def _reports_page(request, show_create):
     reports = _listed_reports(request.user).select_related(
         "super_admin_submission",
     ).order_by("-report_date", "-id")
 
-    # Filter: the Super Admin can narrow by branch; everyone can narrow to one report date.
+    # Filter: the Super Admin can narrow by branch; everyone can choose a report date range
+    # (From date to To date, both included; either can be left empty).
     super_admin = is_super_admin(request.user)
     raw_branch = request.GET.get("branch", "")
     filter_branch = (
@@ -144,24 +138,34 @@ def reports_add(request):
     )
     if filter_branch:
         reports = reports.filter(branch=filter_branch)
-    try:
-        filter_date = date.fromisoformat(request.GET.get("date", ""))
-    except ValueError:
-        filter_date = None
-    if filter_date:
-        reports = reports.filter(report_date=filter_date)
+
+    def _date(name):
+        try:
+            return date.fromisoformat(request.GET.get(name, "").strip())
+        except ValueError:
+            return None
+
+    filter_from, filter_to = _date("from"), _date("to")
+    if filter_from and filter_to and filter_from > filter_to:
+        filter_from, filter_to = filter_to, filter_from
+    if filter_from:
+        reports = reports.filter(report_date__gte=filter_from)
+    if filter_to:
+        reports = reports.filter(report_date__lte=filter_to)
 
     return render(
         request,
         "admin_panel/my_reports/reports_add.html",
         {
             "reports": reports,
+            "show_create": show_create,
             # The date box next to "Create New Report" starts on today.
             "today": timezone.localdate(),
             # The Super Admin has no branch of their own, so they also choose the branch here.
-            "branches": Branch.objects.order_by("name") if is_super_admin(request.user) else None,
+            "branches": Branch.objects.order_by("name") if super_admin else None,
             "filter_branch": filter_branch,
-            "filter_date": filter_date,
+            "filter_from": filter_from,
+            "filter_to": filter_to,
         },
     )
 

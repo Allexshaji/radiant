@@ -1,6 +1,6 @@
 {# The popup for changing one day. Opened by any .att-cell button. #}
 <div id="att-modal" class="hidden fixed inset-0 z-50 bg-gray-900/40 flex items-center justify-center p-4">
-    <form method="post" action="{% url 'super_attendance_override' %}" class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+    <form method="post" action="{% url override_url %}" class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         <input type="hidden" name="staff" id="att-staff">

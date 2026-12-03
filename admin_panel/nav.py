@@ -15,6 +15,10 @@ MY_REPORT_PAGES = [
     "admin_expenses_history", "admin_view_expense_report", "admin_delete_expense_report",
 ]
 
+# An admin's "My Reports" (the list) and "Create Report" (the page with the create form) light up separately.
+CREATE_REPORT_PAGES = ["admin_reports_add", "admin_create_report"]
+MY_REPORT_LIST_PAGES = [name for name in MY_REPORT_PAGES if name not in CREATE_REPORT_PAGES]
+
 # Every page of an admin's own work. The sidebar item stays lit on all of them.
 MY_WORK_ATTENDANCE_PAGES = ["admin_my_attendance"]
 MY_WORK_LEAVE_PAGES = ["admin_my_leave", "admin_my_apply_leave", "admin_my_leave_detail"]
@@ -30,6 +34,8 @@ NAV_GROUPS = [  # (heading, items)
         ("my_leave", "My Leave", "fa-solid fa-umbrella-beach", "admin_my_leave", MY_WORK_LEAVE_PAGES),
         ("my_salary", "My Salary", "fa-solid fa-wallet", "admin_my_salary", ["admin_my_salary"]),
         ("my_profile", "My Profile", "fa-solid fa-id-badge", "admin_my_profile", MY_WORK_PROFILE_PAGES),
+        ("my_reports", "My Reports", "fa-solid fa-folder-open", "admin_report_dashboard", MY_REPORT_LIST_PAGES),
+        ("my_reports", "Create Report", "fa-solid fa-file-circle-plus", "admin_reports_add", CREATE_REPORT_PAGES),
     ]),
     ("Super Admin", [
         ("super_admin", "Super Dashboard", "fa-solid fa-crown", "super_dashboard", ["super_dashboard"]),
@@ -60,16 +66,15 @@ NAV_GROUPS = [  # (heading, items)
         ("super_admin", "Staff Control", "fa-solid fa-sliders", "super_staff_control",
          ["super_staff_control", "super_staff_access", "super_staff_access_edit"]),
         # Admins only: the Super Admin uses "Attendance Employees" instead.
+        ("staff_attendance", "Attendance Sheet", "fa-solid fa-table-cells", "admin_attendance_sheet_grid",
+         ["admin_attendance_sheet_grid", "admin_attendance_sheet_person", "admin_attendance_override"]),
         ("staff_attendance", "Staff Attendance", "fa-solid fa-calendar-check", "all_staff_attendance",
          ["all_staff_attendance", "staff_attendance_history"]),
-        # Admins: the two staff report pages. The Super Admin: one "Staff Reports" page instead.
-        ("admin_reports", "All Staff Reports", "fa-solid fa-file-invoice", "all_staff_reports_list",
-         ["all_staff_reports_list", "view_revenue", "view_payments", "view_expenses", "view_walkins"]),
+        # Admins: "Staff Reports View". The Super Admin: one "Staff Reports" page instead.
         ("admin_reports", "Staff Reports View", "fa-solid fa-chart-column", "all_staff_reports_view",
          ["all_staff_reports_view", "single_staff_reports"]),
         ("super_admin", "Staff Reports", "fa-solid fa-file-circle-check", "super_staff_reports",
          ["super_staff_reports"]),
-        ("my_reports", "My Reports", "fa-solid fa-pen-to-square", "admin_report_dashboard", MY_REPORT_PAGES),
         ("requirements", "Requirements", "fa-solid fa-clipboard-list", "admin_requirements",
          ["admin_requirements", "admin_approve_requirement"]),
     ]),

@@ -1,5 +1,5 @@
 from django.urls import include, path
-from . import my_reports, my_work, views
+from . import attendance_sheet, my_reports, my_work, views
 
 urlpatterns = [
     path("", views.dashboard, name="admin_dashboard"),
@@ -7,6 +7,10 @@ urlpatterns = [
     path("staff/<int:staff_id>/approve/", views.approve_staff, name="approve_staff"),
        # 1. Page to view all staff live status
     path('staff/attendance/', views.all_staff_attendance, name='all_staff_attendance'),
+    # Attendance Sheet: monthly grid of this admin's branch staff (see admin_panel/attendance_sheet.py)
+    path('staff/attendance-sheet/', attendance_sheet.grid, name='admin_attendance_sheet_grid'),
+    path('staff/attendance-sheet/<int:user_id>/', attendance_sheet.person, name='admin_attendance_sheet_person'),
+    path('staff/attendance-sheet/override/', attendance_sheet.override, name='admin_attendance_override'),
     
     # 2. Page to view a single staff member's history
     path('admin/staff/<int:staff_id>/attendance/', views.staff_attendance_history, name='staff_attendance_history'),
